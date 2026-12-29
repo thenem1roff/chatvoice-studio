@@ -69,9 +69,11 @@ jobs:
           $dev = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
           $v143 = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Directory | Where-Object Name -like '14.39*' | Sort-Object Name -Descending | Select-Object -First 1
           $toolset = if ($v143) { ' -vcvars_ver=14.39' } else { '' }
-          $cmd = '""' + $dev + '" -arch=x64 -host_arch=x64' + $toolset + ' && set"'
-          $vars = & cmd.exe /d /s /c $cmd
-          if ($LASTEXITCODE) { throw 'MSVC environment initialization failed' }
+          $batch = Join-Path $env:RUNNER_TEMP 'chatvoice-msvc-env.cmd'
+          @('@echo off',('call "' + $dev + '" -arch=x64 -host_arch=x64' + $toolset + ' >nul'),'if errorlevel 1 exit /b 1','set') | Set-Content -LiteralPath $batch -Encoding ascii
+          Push-Location $env:RUNNER_TEMP
+          try { $vars = & cmd.exe /d /c call chatvoice-msvc-env.cmd; $msvcExit = $LASTEXITCODE } finally { Pop-Location }
+          if ($msvcExit) { throw 'MSVC environment initialization failed' }
           foreach ($line in $vars) { if ($line -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process') } }
           $nvcc = Join-Path $env:CUDA_PATH 'bin\nvcc.exe'
           cmake --version
