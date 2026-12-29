@@ -1,4 +1,4 @@
-# ChatVoice Studio 1.0 RC7 · Local (Windows 11 x64)
+# ChatVoice Studio 1.0 RC8 · Local (Windows 11 x64)
 Один локальный клиент Twitch Chat TTS. **Supertonic 3 Quality** встроен как нативные библиотеки, голоса и модели входят в ZIP. После распаковки для самой озвучки интернет, API-ключи, Python, отдельная программа, подписка или GPU не нужны. Для чтения живого чата требуется интернет и вход Twitch. Также доступны системные голоса Windows и Yandex SpeechKit.
 
 ## Начало за минуту

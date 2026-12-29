@@ -34,7 +34,13 @@ namespace ChatVoice {
  }
  public sealed class UpdateFailure : IOException {public UpdateFailure(string text):base(text){}}
  public sealed class ReleaseUpdater : IDisposable {
-  public const string CurrentTag="v1.0.0-rc.7",Repository="thenem1roff/chatvoice-studio";
+  public const string PublishedTag="v1.0.0-rc.8";
+#if QA_NEXT
+   public const string CurrentTag="v1.0.0-rc.9";
+#else
+   public const string CurrentTag=PublishedTag;
+#endif
+   public const string Repository="thenem1roff/chatvoice-studio";
   public const string ReleasePage="https://github.com/"+Repository+"/releases";
   public const string ListUrl="https://api.github.com/repos/"+Repository+"/releases?per_page=30";
   public const long MaxArchive=512L*1024*1024,MaxExpanded=1024L*1024*1024;
@@ -42,7 +48,7 @@ namespace ChatVoice {
   static readonly Regex Hex=new Regex(@"\A[a-f0-9]{64}\z",RegexOptions.CultureInvariant);
   static readonly Regex Part=new Regex(@"\A[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\z",RegexOptions.CultureInvariant);
   static readonly Regex Reserved=new Regex(@"\A(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|\z)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-  static readonly string[] Required={"ChatVoiceStudio.exe","sherpa-onnx.dll","sherpa-onnx-c-api.dll","onnxruntime.dll","README.md","START-HERE.txt","LICENSE","licenses/SUPERTONIC-OpenRAIL-M.txt","licenses/TERMS-SUPERTONIC-RU.md","licenses/SHERPA-APACHE-2.0.txt","licenses/ONNXRUNTIME-MIT.txt","licenses/ONNXRUNTIME-ThirdPartyNotices.txt","licenses/SUPERTONE-Code-MIT.txt","voices/Supertonic3/duration_predictor.int8.onnx","voices/Supertonic3/text_encoder.int8.onnx","voices/Supertonic3/vector_estimator.int8.onnx","voices/Supertonic3/vocoder.int8.onnx","voices/Supertonic3/tts.json","voices/Supertonic3/unicode_indexer.bin","voices/Supertonic3/cpu.conf","voices/Supertonic3/profiles/voice.bin"};
+  internal static readonly string[] Required={"ChatVoiceStudio.exe","sherpa-onnx.dll","sherpa-onnx-c-api.dll","onnxruntime.dll","README.md","START-HERE.txt","LICENSE","licenses/SUPERTONIC-OpenRAIL-M.txt","licenses/TERMS-SUPERTONIC-RU.md","licenses/SHERPA-APACHE-2.0.txt","licenses/ONNXRUNTIME-MIT.txt","licenses/ONNXRUNTIME-ThirdPartyNotices.txt","licenses/SUPERTONE-Code-MIT.txt","voices/Supertonic3/duration_predictor.int8.onnx","voices/Supertonic3/text_encoder.int8.onnx","voices/Supertonic3/vector_estimator.int8.onnx","voices/Supertonic3/vocoder.int8.onnx","voices/Supertonic3/tts.json","voices/Supertonic3/unicode_indexer.bin","voices/Supertonic3/cpu.conf","voices/Supertonic3/profiles/voice.bin"};
   readonly HttpClient http;
   public ReleaseUpdater():this(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false,Credentials=null,AutomaticDecompression=DecompressionMethods.None}){}
   internal ReleaseUpdater(HttpMessageHandler handler){http=new HttpClient(handler){Timeout=Timeout.InfiniteTimeSpan};}
@@ -121,7 +127,7 @@ namespace ChatVoice {
    }
   }
   static string Digest(SHA256 h){return BitConverter.ToString(h.Hash).Replace("-","").ToLowerInvariant();}
-  static bool SafeName(string name){
+  internal static bool SafeName(string name){
    if(string.IsNullOrEmpty(name)||name.Length>240||name.Contains("\\")||name.Contains(":"))return false;
    string[] parts=name.Split('/');if(parts.Length>5)return false;
    foreach(string p in parts)if(!Part.IsMatch(p)||p.EndsWith(".",StringComparison.Ordinal)||Reserved.IsMatch(p))return false;
@@ -188,7 +194,7 @@ namespace ChatVoice {
   }
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
   static extern SafeFileHandle CreateFileW(string file,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
-  static void WriteInternetMark(string file){
+  internal static void WriteInternetMark(string file){
    // .NET Framework FileStream paths reject ADS colons; use the supported Win32 file handle API.
    using(var handle=CreateFileW(file+":Zone.Identifier",0x40000000,1,IntPtr.Zero,1,0x80,IntPtr.Zero)){
     if(handle.IsInvalid)throw new UpdateFailure("Не удалось сохранить метку Internet Zone. ZIP не сохранён.");

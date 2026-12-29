@@ -25,7 +25,7 @@ namespace ChatVoice {
     }return mem.ToArray();
    }
   }
-  static string Tag="v1.0.0-rc.8";static string AssetName=ReleaseUpdater.AssetName(ReleaseVersion.Parse(Tag));
+  static string Tag="v1.0.0-rc.9";static string AssetName=ReleaseUpdater.AssetName(ReleaseVersion.Parse(Tag));
   static string Record(string tag,byte[] content,bool draft=false,bool pre=true,string hash=null,string url=null,long? size=null,bool duplicate=false){
    string name=ReleaseUpdater.AssetName(ReleaseVersion.Parse(tag));string expected=ReleaseUpdater.ReleasePage+"/download/"+tag+"/"+name;
    var asset=new{state="uploaded",name=name,browser_download_url=url??expected,digest="sha256:"+(hash??Hash(content)),size=size??content.Length};
@@ -50,7 +50,7 @@ namespace ChatVoice {
     OK("latest numeric RC, draft ignored",chosen.Version.Tag=="v1.0.0-rc.10");
     OK("stable release preferred",ReleaseUpdater.Select(List(Record("v1.0.0-rc.10",bundle),Record("v1.0.0",bundle,false,false)),Current).Version.Tag=="v1.0.0");
     OK("stable channel ignores prereleases",ReleaseUpdater.Select(List(Record("v1.1.0-rc.1",bundle)),ReleaseVersion.Parse("v1.0.0"))==null);
-    OK("equal/rollback not offered",ReleaseUpdater.Select(List(Record("v1.0.0-rc.7",bundle),Record("v1.0.0-rc.6",bundle)),Current)==null);
+    OK("equal/rollback not offered",ReleaseUpdater.Select(List(Record("v1.0.0-rc.8",bundle),Record("v1.0.0-rc.7",bundle)),Current)==null);
     OK("missing/bad digest fail closed",Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle,hash:"")),Current))&&Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle).Replace("sha256:","md5:")),Current)));
     OK("pin repo/asset URL",Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle,url:"https://github.com/wrong/wrong/releases/download/"+Tag+"/"+AssetName)),Current)));
     OK("reject ambiguous latest/missing assets",Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle,duplicate:true)),Current))&&Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle),Record(Tag,bundle)),Current)));

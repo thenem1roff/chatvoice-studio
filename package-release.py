@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Developer packaging. Only explicitly listed public inputs; never include private QA data."""
-import hashlib, pathlib, re, zipfile
+import hashlib, os, pathlib, re, subprocess, zipfile
 import prepare_assets
 root=pathlib.Path(__file__).resolve().parent
 def sha(p):
@@ -8,9 +8,23 @@ def sha(p):
  with p.open('rb') as f:
   for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
  return h.hexdigest()
-tag=re.search(r'CurrentTag="(v[0-9.]+(?:-rc\.[0-9]+)?)"',(root/"src/Updates.cs").read_text()).group(1)
+tag=re.search(r'PublishedTag="(v[0-9.]+(?:-rc\.[0-9]+)?)"',(root/"src/Updates.cs").read_text()).group(1)
 files={n:root/n for n in ["README.md","START-HERE.txt","CHANGELOG.md","LICENSE"]}
 files["ChatVoiceStudio.exe"]=root/"dist/ChatVoiceStudio.exe"
+if os.name!="nt": raise SystemExit("Package only after the native Windows build")
+# Read actual assembly metadata, without running the binary; never package QA_NEXT under the public tag.
+version=re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?",tag)
+expected=".".join([*version.groups()[:3],version.group(4) or "0"])
+env=dict(os.environ,CVS_PACKAGE_EXE=str(files["ChatVoiceStudio.exe"]))
+# ReflectionOnlyLoadFrom and CustomAttributeData inspect metadata without invoking assembly code.
+ps="[Reflection.AssemblyName]::GetAssemblyName($env:CVS_PACKAGE_EXE).Version.ToString(); ([Reflection.Assembly]::ReflectionOnlyLoadFrom($env:CVS_PACKAGE_EXE).GetCustomAttributesData() | Where-Object { $_.AttributeType.FullName -eq 'System.Reflection.AssemblyConfigurationAttribute' }).ConstructorArguments.Value"
+actual=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",ps],env=env,text=True).strip().splitlines()
+if actual!=[expected,"Release"]: raise SystemExit("Build assembly version/configuration does not match release tag")
+binary=files["ChatVoiceStudio.exe"].read_bytes()
+for test_marker in ("CHATVOICE_INSTALLER_QA_ID","InstallerTest","QaActive","TestTransport","QA - NEVER DISTRIBUTE"):
+ if test_marker.encode("ascii") in binary or test_marker.encode("utf-16le") in binary:
+  raise SystemExit("QA-only marker found in release executable")
+
 for n,expected in prepare_assets.DLLS.items():
  p=root/"lib"/n
  assert sha(p)==expected,n

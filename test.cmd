@@ -21,6 +21,10 @@ if errorlevel 1 exit /b 1
 if errorlevel 1 exit /b 1
 dist\UpdateQA.exe
 if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.InstallerQA /out:dist\InstallerQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\InstallerQA.cs
+if errorlevel 1 exit /b 1
+dist\InstallerQA.exe
+if errorlevel 1 exit /b 1
 if not exist voices\Supertonic3\tts.json exit /b 0
 xcopy /e /i /y voices dist\voices >nul
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.NeuralQA /out:dist\NeuralQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\NeuralQA.cs
