@@ -1,0 +1,3 @@
+# Model metadata is pinned by its exact bytes at runtime and in the packager.
+/voices/Supertonic3/cpu.conf text eol=lf
+/voices/Supertonic3/tts.json text eol=lf

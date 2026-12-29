@@ -19,7 +19,7 @@ public class NeuralQA{
  static async Task Until(Func<bool>x){var until=DateTime.UtcNow.AddSeconds(25);while(!x()&&DateTime.UtcNow<until)await Task.Delay(20);if(!x())throw new TimeoutException("engine wait");}
  static async Task Run(string[] args){
   string tmp=Paths.Root=Path.Combine(Path.GetTempPath(),"ChatVoice-NeuralQA-"+Guid.NewGuid());Directory.CreateDirectory(tmp);
-  bool shortRun=args.Contains("--short");var c=new Config{Provider=NeuralPack.Provider,NeuralThreads=2,NeuralIdleSeconds=15,Volume=0,AutoConnect=false,Dedupe=false,UserInterval=0};
+  bool shortRun=args.Contains("--short");var c=new Config{Provider=NeuralPack.Provider,NeuralThreads=2,Volume=0,AutoConnect=false,Dedupe=false,UserInterval=0};
   OK("quality always 8 steps/default ID7",NeuralPack.Steps==8&&c.NeuralVoice==7);
   OK("auto language Cyrillic and EN",NeuralPack.Language(c,"Привет GG")=="ru"&&NeuralPack.Language(c,"Hello GG")=="en");
   OK("role voice names bounded/does not load arbitrary profile",NeuralPack.VoiceId(c,"Supertonic-2")==2&&NeuralPack.VoiceId(c,"../../secret")==7&&NeuralPack.VoiceId(c,"Supertonic-10")==7);
@@ -36,7 +36,7 @@ public class NeuralQA{
   var clock=Stopwatch.StartNew();var firstPcm=await NeuralTts.Generate(c,"",corpus[0],CancellationToken.None);if(firstPcm.Rate!=44100||firstPcm.Bytes.Length==0)throw new Exception("PCM");Console.WriteLine("Cold first PCM ms="+clock.ElapsedMilliseconds+" RSS="+Rss().ToString("F1"));
   OK("real local neural PCM at original sample rate",firstPcm.Rate==44100&&firstPcm.Bytes.Any(b=>b!=0)&&NeuralTts.Loaded);
   if(args.Contains("--waves"))WaveFile(Path.Combine(Environment.CurrentDirectory,"Supertonic3-ID7-RU.wav"),firstPcm);
-  foreach(var nt in new[]{2,1}){
+  foreach(var nt in new[]{1,2,3,4}){
    c.NeuralThreads=nt;await NeuralTts.Generate(c,"",corpus[0],CancellationToken.None);
    var times=new List<double>();double cpu=0,seconds=0,peak=0;int count=shortRun?3:16;
    for(int i=0;i<count;i++){var watch=Stopwatch.StartNew();double cpu0=Cpu();var a=await NeuralTts.Generate(c,"",corpus[i%corpus.Length],CancellationToken.None);
@@ -54,7 +54,7 @@ public class NeuralQA{
   NeuralTts.RequestUnload();OK("explicit unload",!NeuralTts.Loaded);double before=Rss();
   c.NeuralTermsAccepted=true;await NeuralTts.Generate(c,"",corpus[0],CancellationToken.None);
   OK("unloaded model reloads",NeuralTts.Loaded);
-  await Task.Delay(16500);OK("automatic 15 second unload",!NeuralTts.Loaded);Console.WriteLine("RSS after unload MiB="+Rss().ToString("F1")+" prior="+before.ToString("F1"));
+  await Task.Delay(16500);OK("warm model survives former idle interval",NeuralTts.Loaded);NeuralTts.RequestUnload();OK("explicit release after idle",!NeuralTts.Loaded);Console.WriteLine("RSS after unload MiB="+Rss().ToString("F1")+" prior="+before.ToString("F1"));
   if(args.Contains("--device-silence")&&Environment.OSVersion.Platform==PlatformID.Win32NT){using(var silence=new MemoryStream(new byte[44100*2/4])){long n=await Wave.PlayRate(silence,"",()=>0,CancellationToken.None,()=>{},()=>false,44100);OK("actual WinMM 44.1k silent PCM route (no audible sound)",n==44100*2/4);}}Directory.Delete(tmp,true);Console.WriteLine("PASS NEURAL "+pass);
  }
  public static int Main(string[]args){try{Run(args).GetAwaiter().GetResult();return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}finally{NeuralTts.RequestUnload();}}

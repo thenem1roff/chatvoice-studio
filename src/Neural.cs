@@ -90,23 +90,23 @@ namespace ChatVoice {
  public sealed class NeuralPcm {public byte[] Bytes;public int Rate;public long GenerationMs;}
  public static class NeuralTts {
   static readonly object gate=new object();
-  static Timer timer;static object model;static List<FileStream> pins;static int threads,releaseRequested;
+  static object model;static List<FileStream> pins;static int threads,releaseRequested;
   static volatile string status="Не загружена";
   public static string Status{get{return status;}}
   public static bool Loaded{get{return status=="Готова (модель в памяти)"||status=="Синтезирует";}}
   static void DropUnderLock(){
    var old=model;model=null;threads=0;if(old!=null)DisposeModel(old);
    if(pins!=null){foreach(var f in pins)f.Dispose();pins=null;}
-   if(timer!=null){timer.Dispose();timer=null;}status="Не загружена";
+   status="Не загружена";
   }
   [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] static void DisposeModel(object m){((OfflineTts)m).Dispose();}
   public static void RequestUnload(){
    Interlocked.Exchange(ref releaseRequested,1);if(!Monitor.TryEnter(gate))return;
    try{DropUnderLock();Interlocked.Exchange(ref releaseRequested,0);}finally{Monitor.Exit(gate);}
   }
-  static void Idle(object token){if(!Monitor.TryEnter(gate))return;try{if(!object.ReferenceEquals(token,timerToken))return;DropUnderLock();}finally{Monitor.Exit(gate);}}
-  static object timerToken;
-  static void Schedule(int seconds){if(timer!=null)timer.Dispose();timerToken=new object();timer=new Timer(Idle,timerToken,Config.Bound(seconds,15,600)*1000,Timeout.Infinite);}
+
+
+
   static void Load(int requested,CancellationToken ct){
    if(model!=null&&threads==requested)return;
    DropUnderLock();status="Проверяет и загружает";
@@ -134,9 +134,9 @@ namespace ChatVoice {
   [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] static NeuralPcm GenerateSync(Config c,string voice,string text,CancellationToken ct){
    try{Thread.CurrentThread.Priority=ThreadPriority.BelowNormal;}catch{}
    lock(gate){
-    if(timer!=null){timer.Dispose();timer=null;}timerToken=null;
+
     try{ct.ThrowIfCancellationRequested();if(Interlocked.Exchange(ref releaseRequested,0)!=0)DropUnderLock();
-     Load(Config.Bound(c.NeuralThreads,1,2),ct);ct.ThrowIfCancellationRequested();
+     Load(Config.Bound(c.NeuralThreads,1,4),ct);ct.ThrowIfCancellationRequested();
      status="Синтезирует";var sw=System.Diagnostics.Stopwatch.StartNew();
      var cfg=new OfflineTtsGenerationConfig{Sid=NeuralPack.VoiceId(c,voice),NumSteps=NeuralPack.Steps,Speed=Config.Bound(c.Speed,50,175)/100.0f,Extra=new System.Collections.Hashtable{{"lang",NeuralPack.Language(c,text)}}};
      OfflineTtsGeneratedAudio a=null;try{
@@ -151,7 +151,7 @@ namespace ChatVoice {
       return new NeuralPcm{Bytes=bytes,Rate=a.SampleRate,GenerationMs=sw.ElapsedMilliseconds};
      }finally{if(a!=null)a.Dispose();}
     }catch(OperationCanceledException){throw;}catch(IOException){DropUnderLock();throw;}catch(Exception ex){DropUnderLock();throw new IOException("Supertonic: движок недоступен ("+ex.GetType().Name+").");}
-    finally{if(Interlocked.Exchange(ref releaseRequested,0)!=0)DropUnderLock();else if(model!=null){status="Готова (модель в памяти)";Schedule(c.NeuralIdleSeconds);}else status="Не загружена";}
+    finally{if(Interlocked.Exchange(ref releaseRequested,0)!=0)DropUnderLock();else if(model!=null){status="Готова (модель в памяти)";}else status="Не загружена";}
    }
   }
  }
