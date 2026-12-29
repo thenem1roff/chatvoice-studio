@@ -1,0 +1,7 @@
+# Зависимости и лицензии
+Собственные C#-исходники и тесты ChatVoice Studio, сценарии сборки и документация — MIT (корневой LICENSE). Сторонние материалы не перелицензируются:
+- [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), Supertone Inc., лицензия OpenRAIL-M для модели и профилей, ограничения §5 и Attachment A включены в `licenses/SUPERTONIC-OpenRAIL-M.txt` и `licenses/TERMS-SUPERTONIC-RU.md`. Голос синтетический; указать зрителям. INT8 преобразование выполнено upstream sherpa-onnx, ChatVoice не заявляет об одобрении Supertone. Оригинальные voice embeddings перемещены без изменения байтов. MIT лицензия сопутствующего кода Supertone отдельно.
+- [sherpa-onnx 2.0.4](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.4): Apache-2.0, проверенные официальные NuGet managed net45 + Windows x64 binary архивы. Полный текст в `licenses/SHERPA-APACHE-2.0.txt`.
+- [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) MIT и Third Party Notices, в `licenses/ONNXRUNTIME-MIT.txt` и `licenses/ONNXRUNTIME-ThirdPartyNotices.txt`.
+- Windows 11 x64, системные .NET Framework/System.Speech, WinMM, User32, DPAPI, HKCU — условия установленной Windows и её компонентов. Системные голоса не поставляются. Twitch/Azure/Yandex — условия соответствующих сервисов; облачные оплаты только по вашему разрешению.
+- Не поставляются Python, Mono, системные кодеки, внешние программы, драйверы, пользовательские настройки/аудио/секреты. `prepare_assets.py` нужен лишь разработчику.

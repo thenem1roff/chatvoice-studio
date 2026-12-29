@@ -1,0 +1,29 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+if not exist "%CSC%" (echo Windows 11 x64 .NET Framework 4.8 required.& exit /b 2)
+set "SPEECH=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\WPF\System.Speech.dll"
+if not exist "%SPEECH%" for /f "delims=" %%A in ('where /r "%WINDIR%\Microsoft.NET\assembly\GAC_MSIL\System.Speech" System.Speech.dll 2^>nul') do set "SPEECH=%%A"
+if not exist "%SPEECH%" (echo System.Speech.dll not found.& exit /b 3)
+if not exist dist mkdir dist
+copy /y lib\*.dll dist\ >nul
+set "REF=/r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.Web.Extensions.dll /r:System.Xml.dll"
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /out:dist\CoreQA.exe %REF% src\Core.cs tests\CoreQA.cs
+if errorlevel 1 exit /b 1
+dist\CoreQA.exe
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.ProtocolQA /out:dist\ProtocolQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\ProtocolQA.cs
+if errorlevel 1 exit /b 1
+dist\ProtocolQA.exe
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.UpdateQA /out:dist\UpdateQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\UpdateQA.cs
+if errorlevel 1 exit /b 1
+dist\UpdateQA.exe
+if errorlevel 1 exit /b 1
+if not exist voices\Supertonic3\tts.json exit /b 0
+xcopy /e /i /y voices dist\voices >nul
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.NeuralQA /out:dist\NeuralQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\NeuralQA.cs
+if errorlevel 1 exit /b 1
+dist\NeuralQA.exe --short %*
+exit /b %errorlevel%
