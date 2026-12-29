@@ -38,6 +38,16 @@ namespace ChatVoice {
   public static bool Present(){try{return files.Keys.All(n=>File.Exists(Path.Combine(Root,n)));}catch{return false;}}
   public static string VoiceName(int sid){return "Supertonic-"+Config.Bound(sid,0,9);}
   public static int VoiceId(Config c,string custom){int sid;return !string.IsNullOrEmpty(custom)&&custom.StartsWith("Supertonic-",StringComparison.OrdinalIgnoreCase)&&int.TryParse(custom.Substring(11),out sid)&&sid>=0&&sid<10?sid:Config.Bound(c.NeuralVoice,0,9);}
+  static bool BuiltinOverride(string custom){int sid;return !string.IsNullOrEmpty(custom)&&custom.StartsWith("Supertonic-",StringComparison.OrdinalIgnoreCase)&&int.TryParse(custom.Substring(11),out sid)&&sid>=0&&sid<10;}
+  internal static string RequestedProfile(Config c,string custom){if(!string.IsNullOrEmpty(custom)&&custom.StartsWith(VoiceCatalog.TokenPrefix,StringComparison.OrdinalIgnoreCase)){var id=VoiceCatalog.DecodeToken(custom);if(id==null)throw new IOException("Supertonic: неверный ID дополнительного голоса.");return id;}return BuiltinOverride(custom)?null:Config.ValidNeuralProfileId(c.NeuralVoiceProfile)?c.NeuralVoiceProfile:null;}
+  public static string SelectedVoiceName(Config c){string id=RequestedProfile(c,"");if(id==null)return VoiceName(c.NeuralVoice);var e=VoiceStore.Get(id);return e==null?VoiceCatalog.Token(id):VoiceCatalog.Label(e);}
+  public static string VoiceCacheKey(Config c,string custom){string id=RequestedProfile(c,custom);if(id==null)return VoiceName(VoiceId(c,custom));var e=VoiceStore.Get(id);if(e==null)throw new IOException("Supertonic: выбранный дополнительный голос не установлен.");return VoiceCatalog.Token(id)+":"+e.Sha256;}
+  internal static int ResolveVoice(Config c,string custom,string[] extras){string id=RequestedProfile(c,custom);if(id==null)return VoiceId(c,custom);int i=Array.IndexOf(extras,id);if(i<0)throw new IOException("Supertonic: выбранный дополнительный голос отсутствует или повреждён. Установите его заново или выберите встроенный.");return 10+i;}
+  static readonly Dictionary<string,string> runtimeHashes=new Dictionary<string,string>{{"onnxruntime.dll","7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25"},{"sherpa-onnx-c-api.dll","ed3560d8abd22766f97c873c00e51701fa92be2a2b9a20646e21a8cde681fb6a"},{"sherpa-onnx.dll","07d1ecb38c5fd1fe066f6070d3436007b2704167b766d1231bf7f52f6999946b"}};
+  static string Fingerprint(IEnumerable<KeyValuePair<string,string>> hashes){return VoiceCatalog.Hash(new UTF8Encoding(false).GetBytes(string.Join("\n",hashes.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>p.Key+"="+p.Value))+"\n"));}
+  internal static string ModelVoiceFingerprint(){return Fingerprint(files.Where(p=>p.Key!="profiles/voice.bin"));}
+  internal static string RuntimeVoiceFingerprint(){return Fingerprint(runtimeHashes);}
+
   public static string Language(Config c,string text){if(c.NeuralLanguage=="ru"||c.NeuralLanguage=="en")return c.NeuralLanguage;int ru=0,en=0;foreach(char x in text??""){if(x>='\u0400'&&x<='\u052f')ru++;else if((x>='a'&&x<='z')||(x>='A'&&x<='Z'))en++;}return ru==0&&en>0?"en":"ru";}
   public static string Clean(string text){if(text==null)return "";return Regex.Replace(text,@"[<>]", " ").Trim();}
   // Preserve ordinary messages in one generation. Split only long messages,
@@ -71,8 +81,8 @@ namespace ChatVoice {
    if(runtimeReady||Environment.OSVersion.Platform!=PlatformID.Win32NT)return;
    var dir=AppDomain.CurrentDomain.BaseDirectory;
    var native=new[]{"onnxruntime.dll","sherpa-onnx-c-api.dll"};
-   var hashes=new[]{"7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25","ed3560d8abd22766f97c873c00e51701fa92be2a2b9a20646e21a8cde681fb6a"};
-   var holds=new List<FileStream>();try{holds.Add(Pin(Path.Combine(dir,"sherpa-onnx.dll"),"07d1ecb38c5fd1fe066f6070d3436007b2704167b766d1231bf7f52f6999946b",ct));for(int i=0;i<native.Length;i++)holds.Add(Pin(Path.Combine(dir,native[i]),hashes[i],ct));
+   var hashes=native.Select(n=>runtimeHashes[n]).ToArray();
+   var holds=new List<FileStream>();try{holds.Add(Pin(Path.Combine(dir,"sherpa-onnx.dll"),runtimeHashes["sherpa-onnx.dll"],ct));for(int i=0;i<native.Length;i++)holds.Add(Pin(Path.Combine(dir,native[i]),hashes[i],ct));
     foreach(var name in native)if(LoadLibraryExW(Path.Combine(dir,name),IntPtr.Zero,0x100|0x1000)==IntPtr.Zero)throw new IOException("Supertonic: библиотека Windows не загрузилась ("+Marshal.GetLastWin32Error()+").");
     runtimePins.AddRange(holds);holds.Clear();runtimeReady=true;
    }catch(OperationCanceledException){throw;}catch(IOException ex){if(ex.Message.StartsWith("Supertonic:"))throw;throw new IOException("Supertonic: библиотеки движка отсутствуют. Распакуйте приложение целиком.");}
@@ -90,12 +100,17 @@ namespace ChatVoice {
  public sealed class NeuralPcm {public byte[] Bytes;public int Rate;public long GenerationMs;}
  public static class NeuralTts {
   static readonly object gate=new object();
-  static object model;static List<FileStream> pins;static int threads,releaseRequested;
+  static object model;static List<FileStream> pins;static VoiceBundle voiceBundle;static int threads,releaseRequested;
   static volatile string status="Не загружена";
+#if QA
+  internal static int TestLoads;
+  internal static int TestSpeakers{get{lock(gate)return model==null?0:((OfflineTts)model).NumSpeakers;}}
+#endif
   public static string Status{get{return status;}}
   public static bool Loaded{get{return status=="Готова (модель в памяти)"||status=="Синтезирует";}}
   static void DropUnderLock(){
    var old=model;model=null;threads=0;if(old!=null)DisposeModel(old);
+   if(voiceBundle!=null){voiceBundle.Dispose();voiceBundle=null;}
    if(pins!=null){foreach(var f in pins)f.Dispose();pins=null;}
    status="Не загружена";
   }
@@ -108,7 +123,8 @@ namespace ChatVoice {
 
 
   static void Load(int requested,CancellationToken ct){
-   if(model!=null&&threads==requested)return;
+   long revision=VoiceStore.Revision;
+   if(model!=null&&threads==requested&&voiceBundle!=null&&voiceBundle.Revision==revision)return;
    DropUnderLock();status="Проверяет и загружает";
    try{
     NeuralPack.PrepareRuntime(ct);string dir=NeuralPack.Root;pins=NeuralPack.Verify(dir,ct);
@@ -120,13 +136,23 @@ namespace ChatVoice {
     cfg.Model.Supertonic.Vocoder=p("vocoder.int8.onnx");
     cfg.Model.Supertonic.TtsJson=p("tts.json");
     cfg.Model.Supertonic.UnicodeIndexer=p("unicode_indexer.bin");
-    cfg.Model.Supertonic.VoiceStyle=p("profiles/voice.bin");
+    string stockPath=Path.GetFullPath(Path.Combine(dir,"profiles","voice.bin"));
+    var stockPin=pins.Single(f=>string.Equals(Path.GetFullPath(f.Name),stockPath,StringComparison.OrdinalIgnoreCase));
+    try{voiceBundle=VoiceStore.Build(stockPin,ct);cfg.Model.Supertonic.VoiceStyle=voiceBundle.Path==null?p("profiles/voice.bin"):NeuralPack.NativePath(voiceBundle.Path);}
+    catch(OperationCanceledException){throw;}catch(Exception){if(voiceBundle!=null)voiceBundle.Dispose();voiceBundle=new VoiceBundle{Revision=revision};cfg.Model.Supertonic.VoiceStyle=p("profiles/voice.bin");}
+
     cfg.Model.NumThreads=requested;cfg.Model.Debug=0;cfg.Model.Provider="cpu:"+p("cpu.conf");ct.ThrowIfCancellationRequested();
-    var instance=new OfflineTts(cfg);model=instance;
-    if(instance.SampleRate!=NeuralPack.SampleRate||instance.NumSpeakers!=10)throw new IOException("Supertonic: несовместимый голосовой комплект.");
+    OfflineTts instance;
+    try{instance=CreateChecked(cfg,10+voiceBundle.Ids.Length);}
+    catch{if(voiceBundle.Ids.Length==0)throw;ct.ThrowIfCancellationRequested();voiceBundle.Dispose();voiceBundle=new VoiceBundle{Revision=revision};cfg.Model.Supertonic.VoiceStyle=p("profiles/voice.bin");instance=CreateChecked(cfg,10);}
+    model=instance;
+#if QA
+    TestLoads++;
+#endif
     ct.ThrowIfCancellationRequested();threads=requested;status="Готова (модель в памяти)";
    }catch{DropUnderLock();throw;}
   }
+  static OfflineTts CreateChecked(OfflineTtsConfig cfg,int speakers){var instance=new OfflineTts(cfg);try{if(instance.SampleRate!=NeuralPack.SampleRate||instance.NumSpeakers!=speakers)throw new IOException("Supertonic: несовместимый голосовой комплект.");return instance;}catch{instance.Dispose();throw;}}
   public static Task<NeuralPcm> Generate(Config c,string voice,string text,CancellationToken ct){
    if(!c.NeuralTermsAccepted)throw new InvalidOperationException("Supertonic: сначала примите условия использования на странице «Голоса».");
    return Task.Factory.StartNew(()=>{lock(gate){NeuralPack.PrepareRuntime(ct);}return GenerateSync(c,voice,text,ct);},ct,TaskCreationOptions.LongRunning,TaskScheduler.Default);
@@ -138,7 +164,7 @@ namespace ChatVoice {
     try{ct.ThrowIfCancellationRequested();if(Interlocked.Exchange(ref releaseRequested,0)!=0)DropUnderLock();
      Load(Config.Bound(c.NeuralThreads,1,4),ct);ct.ThrowIfCancellationRequested();
      status="Синтезирует";var sw=System.Diagnostics.Stopwatch.StartNew();
-     var cfg=new OfflineTtsGenerationConfig{Sid=NeuralPack.VoiceId(c,voice),NumSteps=NeuralPack.Steps,Speed=Config.Bound(c.Speed,50,175)/100.0f,Extra=new System.Collections.Hashtable{{"lang",NeuralPack.Language(c,text)}}};
+     var cfg=new OfflineTtsGenerationConfig{Sid=NeuralPack.ResolveVoice(c,voice,voiceBundle.Ids),NumSteps=NeuralPack.Steps,Speed=Config.Bound(c.Speed,50,175)/100.0f,Extra=new System.Collections.Hashtable{{"lang",NeuralPack.Language(c,text)}}};
      OfflineTtsGeneratedAudio a=null;try{
       // The callback is only used to request cancellation; output is taken from
       // the original GeneratedAudio, preserving all samples and pauses.

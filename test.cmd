@@ -34,4 +34,8 @@ xcopy /e /i /y voices dist\voices >nul
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.NeuralQA /out:dist\NeuralQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\NeuralQA.cs
 if errorlevel 1 exit /b 1
 dist\NeuralQA.exe --short %*
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.VoiceProfilesQA /out:dist\VoiceProfilesQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\VoiceProfilesQA.cs
+if errorlevel 1 exit /b 1
+dist\VoiceProfilesQA.exe
 exit /b %errorlevel%

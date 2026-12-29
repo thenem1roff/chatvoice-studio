@@ -88,7 +88,7 @@ public static class Speech {
  checkDevice(c.Device);bool spoken=false;foreach(var part in NeuralPack.Parts(text)){
   ct.ThrowIfCancellationRequested();var policy=current();if(!policy.Enabled||!policy.NeuralTermsAccepted||(policy.Provider!="Supertonic"&&policy.Backup!="Supertonic"))throw new OperationCanceledException("Local voice disabled");
   while(paused!=null&&paused())await Task.Delay(20,ct).ConfigureAwait(false);
-  long gen=MemoryAudio.Generation;string key=J.Write(new object[]{"Supertonic",NeuralPack.Id,NeuralPack.Steps,NeuralPack.VoiceId(c,m.Voice),NeuralPack.Language(c,part),c.Speed,part});
+  long gen=MemoryAudio.Generation;string key=J.Write(new object[]{"Supertonic",NeuralPack.Id,NeuralPack.Steps,NeuralPack.VoiceCacheKey(c,m.Voice),NeuralPack.Language(c,part),c.Speed,part});
   byte[] pcm=null;if(c.Cache)pcm=MemoryAudio.Get(key);
   if(pcm==null){var result=await NeuralTts.Generate(c,m.Voice,part,ct).ConfigureAwait(false);pcm=result.Bytes;if(result.Rate!=NeuralPack.SampleRate)throw new IOException("Supertonic: несовместимый формат аудио.");if(current().Cache)MemoryAudio.Set(key,pcm,c.CacheMiB,c.CacheMin,gen);}
   policy=current();ct.ThrowIfCancellationRequested();if(!policy.Enabled||!policy.NeuralTermsAccepted||(policy.Provider!="Supertonic"&&policy.Backup!="Supertonic"))throw new OperationCanceledException("Local voice disabled");
