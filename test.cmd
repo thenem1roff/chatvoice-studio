@@ -9,9 +9,13 @@ if not exist "%SPEECH%" (echo System.Speech.dll not found.& exit /b 3)
 if not exist dist mkdir dist
 copy /y lib\*.dll dist\ >nul
 set "REF=/r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.Web.Extensions.dll /r:System.Xml.dll"
-"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /out:dist\CoreQA.exe %REF% src\Core.cs tests\CoreQA.cs
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /out:dist\CoreQA.exe %REF% src\Core.cs src\SafetyDictionary.cs src\SafetyCatalogData.cs tests\CoreQA.cs
 if errorlevel 1 exit /b 1
 dist\CoreQA.exe
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /out:dist\DictionaryQA.exe %REF% src\Core.cs src\SafetyDictionary.cs src\SafetyCatalogData.cs tests\DictionaryQA.cs
+if errorlevel 1 exit /b 1
+dist\DictionaryQA.exe
 if errorlevel 1 exit /b 1
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.ProtocolQA /out:dist\ProtocolQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\ProtocolQA.cs
 if errorlevel 1 exit /b 1

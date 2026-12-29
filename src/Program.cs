@@ -14,9 +14,9 @@ using System.Runtime.InteropServices;
 [assembly:AssemblyConfiguration("Release")]
 #endif
 #if QA_NEXT
-[assembly:AssemblyVersion("1.0.0.9")]
+[assembly:AssemblyVersion("1.0.0.10")]
 #else
-[assembly:AssemblyVersion("1.0.0.8")]
+[assembly:AssemblyVersion("1.0.0.9")]
 #endif
 namespace ChatVoice {
 class Program{
@@ -31,9 +31,9 @@ class Program{
  if(isolated)Paths.Root=Path.Combine(Path.GetTempPath(),"ChatVoice-QA-"+Guid.NewGuid().ToString("N"));
  if(!bootRequested&&Installer.Busy()){if(!isolated)MessageBox.Show("Обновление ChatVoice уже выполняется. Дождитесь перезапуска.","ChatVoice");return 2;}
  bool own;using(var mutex=new Mutex(true,isolated?"Local\\ChatVoice-QA-"+Guid.NewGuid():Installer.AppMutex,out own)){if(!own){MessageBox.Show("ChatVoice уже работает. Откройте его из области уведомлений.","ChatVoice");return 0;}
- try{if(bootRequested){boot=new Installer.Boot(Installer.CurrentInstall,args[1]);}else if(!isolated&&Installer.StartRecoveryIfNeeded(Installer.CurrentInstall))return 0;else if(isolated&&File.Exists(Installer.MarkerPath(Installer.CurrentInstall)))return 2;Directory.CreateDirectory(Paths.Root);string settings=Paths.FileOf("settings.json");bool fresh=!File.Exists(settings)&&!File.Exists(settings+".bak");var c=J.Load(settings,()=>new Config());if(fresh&&!isolated&&NeuralPack.Present())c.Provider="Supertonic";c.Validate();
+ try{if(bootRequested){boot=new Installer.Boot(Installer.CurrentInstall,args[1]);}else if(!isolated&&Installer.StartRecoveryIfNeeded(Installer.CurrentInstall))return 0;else if(isolated&&File.Exists(Installer.MarkerPath(Installer.CurrentInstall)))return 2;Directory.CreateDirectory(Paths.Root);string settings=Paths.FileOf("settings.json");bool fresh=!File.Exists(settings)&&!File.Exists(settings+".bak");var c=J.LoadProfile(settings,()=>new Config());if(fresh&&!isolated&&NeuralPack.Present())c.Provider="Supertonic";c.Validate();
  if(Array.IndexOf(args,"--self-test")>=0)return SelfTest(args);if(Array.IndexOf(args,"--voice-samples")>=0)return Samples(args);
- using(var e=new Engine(c,Paths.FileOf("usage.json")))using(var ui=new MainWin(c,e,!isolated&&Array.IndexOf(args,"--tray")>=0,()=>{if(boot==null||boot.Committed)J.Atomic(settings,J.Write(c));})){if(boot!=null){ui.DeferStartupConnect=true;ui.Enabled=false;ui.Shown+=async (sender,ev)=>{try{
+ using(var e=Engine.ForUi(c,Paths.FileOf("usage.json")))using(var ui=new MainWin(c,e,!isolated&&Array.IndexOf(args,"--tray")>=0,()=>{if(boot==null||boot.Committed)J.Atomic(settings,J.WriteProfile(c));})){if(boot!=null){ui.DeferStartupConnect=true;ui.Enabled=false;ui.Shown+=async (sender,ev)=>{try{
 #if QA
  if(Installer.QaActive&&Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_SCENARIO")=="timeout"){Installer.QaReport("NEW_PROCESS_HANG_SIMULATED");return;}
 #endif

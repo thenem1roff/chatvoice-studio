@@ -10,7 +10,14 @@ public class Engine:IDisposable {
  public volatile Config C;public readonly Pending Queue=new Pending();public readonly Ledger Budget;readonly AutoResetEvent signal=new AutoResetEvent(false);readonly object l=new object();CancellationTokenSource root=new CancellationTokenSource(),active;Task work;
  public volatile bool Paused; public volatile string Now="",LastState="Готово",LastReason="",LastNet="Twitch отключён"; public long FirstMs,Played;bool catchUp,playingFifo;string lastName="";Msg repeat;
  public Engine(Config c,string ledger,Speaker testSpeaker=null){speaker=testSpeaker??Speech.Speak;C=c;Budget=new Ledger(ledger);work=Task.Run((Func<Task>)Run);}
- public string Enqueue(Msg m){lock(l){string no=Queue.Add(C,m,DateTime.UtcNow);if(no!=null)LastReason=no;else {if(C.Preempt&&!playingFifo&&!m.Fifo&&active!=null&&m.Priority>ActiveRank)active.Cancel();signal.Set();}return no;}}
+ // UI owns a mutable editing model. The live engine sees a separate deep snapshot from
+ // its first message, not only after the first settings save. Publish by one volatile
+ // reference swap, so in-flight matcher/queue work can finish using the previous snapshot.
+ static Config UiSnapshot(Config edited){return J.ReadProfile<Config>(J.WriteProfile(edited));}
+ internal static Engine ForUi(Config edited,string ledger,Speaker testSpeaker=null){return new Engine(UiSnapshot(edited),ledger,testSpeaker);}
+ internal void PublishUiConfig(Config edited,Action persist=null){var snapshot=UiSnapshot(edited);if(persist!=null)persist();C=snapshot;}
+
+ public string Enqueue(Msg m){lock(l){var cfg=C;string no=Queue.Add(cfg,m,DateTime.UtcNow);if(no!=null)LastReason=no;else {if(cfg.Preempt&&!playingFifo&&!m.Fifo&&active!=null&&m.Priority>ActiveRank)active.Cancel();signal.Set();}return no;}}
  public static Msg Copy(Msg m){return new Msg{Name=m.Name,Text=m.Text,Kind=m.Kind,Amount=m.Amount,Role=m.Role,Roles=m.Roles,Voice=m.Voice,Volume=m.Volume,Priority=m.Priority,Reward=m.Reward};}
  public void Replay(){lock(l){if(repeat!=null){var m=Copy(repeat);m.Kind="test";m.Priority=4;Enqueue(m);}}}
  public void Notify(){if(C.Provider!="Supertonic"&&C.Backup!="Supertonic")NeuralTts.RequestUnload();signal.Set();}
