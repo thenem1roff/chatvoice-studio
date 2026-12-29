@@ -34,7 +34,7 @@ namespace ChatVoice {
  }
  public sealed class UpdateFailure : IOException {public UpdateFailure(string text):base(text){}}
  public sealed class ReleaseUpdater : IDisposable {
-  public const string CurrentTag="v1.0.0-rc.6",Repository="thenem1roff/chatvoice-studio";
+  public const string CurrentTag="v1.0.0-rc.7",Repository="thenem1roff/chatvoice-studio";
   public const string ReleasePage="https://github.com/"+Repository+"/releases";
   public const string ListUrl="https://api.github.com/repos/"+Repository+"/releases?per_page=30";
   public const long MaxArchive=512L*1024*1024,MaxExpanded=1024L*1024*1024;

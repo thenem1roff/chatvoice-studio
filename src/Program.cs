@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 [assembly:AssemblyTitle("ChatVoice Studio")]
 [assembly:AssemblyDescription("Русский клиент Twitch Chat TTS для Windows")]
 [assembly:AssemblyCompany("ChatVoice Studio")]
-[assembly:AssemblyVersion("1.0.0.6")]
+[assembly:AssemblyVersion("1.0.0.7")]
 namespace ChatVoice {
 class Program{
  [STAThread]static int Main(string[] args){if(Environment.OSVersion.Platform!=PlatformID.Win32NT)return 2;
