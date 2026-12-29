@@ -1,0 +1,124 @@
+name: Qwen native CRT packaging QA (isolated)
+on:
+  push:
+    branches: [qa/qwen-native-sm86-89-120-build1]
+    paths: ['.github/workflows/qwen-native-package-qa.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: qwen-native-isolated-package-qa
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Download exact prior attested native build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: qwen-native-cu128-sm86-sm89-sm120
+          run-id: 52629980898
+          repository: thenem1roff/chatvoice-studio
+          github-token: ${{ github.token }}
+          path: native-input
+      - name: Verify native member digests and collect signed matching x64 app-local redistributables
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $inputZip='native-input/qwen-native-cu128-sm86-sm89-sm120.zip'
+          if((Get-Item -LiteralPath $inputZip).Length -ne 52852986 -or (Get-FileHash -LiteralPath $inputZip).Hash -ne 'fcdb6485ba730b40eacb3a04ae41318bb50d1decc09c75e53813c8298001a439'){throw 'wrong prior native artifact'}
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          New-Item -ItemType Directory -Path final,final/licenses | Out-Null
+          $z=[IO.Compression.ZipFile]::OpenRead((Resolve-Path $inputZip).Path)
+          try{
+            if($z.Entries.Count -ne 11){throw 'unexpected prior archive'}
+            $reader=[IO.StreamReader]::new($z.GetEntry('manifest.json').Open())
+            try{$m=$reader.ReadToEnd()|ConvertFrom-Json}finally{$reader.Dispose()}
+            if($m.native -ne '965170af9a12ab3e4d33b115af2cb582771e31f5' -or $m.ggml -ne 'c044c6f03892f9d5e98213b05f8afea1f8b0d3c9' -or $m.cuda -ne '12.8.1' -or $m.abi -ne 5 -or $m.msvc -ne '14.44.35207' -or ($m.arch -join ',') -ne '86-real,89-real,120a-real' -or $m.files.Count -ne 10){throw 'wrong native build metadata'}
+            $names=@('cuobjdump.txt','dependencies.txt','exports.txt','ggml-base.dll','ggml-cpu.dll','ggml-cuda.dll','ggml.dll','qwen.dll','licenses/GGML-MIT.txt','licenses/Qwen-native-MIT.txt')
+            foreach($f in $m.files){
+              if($f.path -notin $names){throw 'wrong member'}
+              $e=$z.GetEntry($f.path)
+              if(!$e -or $e.Length -ne $f.bytes -or ($e.ExternalAttributes -band 0x400)){throw 'unsafe entry'}
+              $out=Join-Path 'final' $f.path
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($e,(Join-Path $PWD $out),$false)
+              if((Get-FileHash -LiteralPath $out).Hash -ne $f.sha256){throw 'prior member digest mismatch'}
+            }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($z.GetEntry('manifest.json'),(Join-Path $PWD 'final/native-build-manifest.json'),$false)
+          }finally{$z.Dispose()}
+          $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs=(& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+          if(!$vs -or $vs -notlike '*\2022\*'){throw 'licensed hosted VS2022 redist tree absent'}
+          $redist=Join-Path $vs 'VC/Redist/MSVC'
+          $minimum=[Version]'14.44.35207.0'
+          $spec=@{
+            'msvcp140.dll'='x64/Microsoft.VC143.CRT/msvcp140.dll'
+            'vcruntime140.dll'='x64/Microsoft.VC143.CRT/vcruntime140.dll'
+            'vcruntime140_1.dll'='x64/Microsoft.VC143.CRT/vcruntime140_1.dll'
+            'vcomp140.dll'='x64/Microsoft.VC143.OpenMP/vcomp140.dll'
+          }
+          $chosen=$null
+          $records=@()
+          foreach($dir in @(Get-ChildItem -LiteralPath $redist -Directory | Where-Object Name -match '^\d+\.\d+\.\d+(\.\d+)?$' | Sort-Object {[Version]$_.Name} -Descending)){
+            $candidate=@()
+            foreach($n in ($spec.Keys|Sort-Object)){
+              $p=Join-Path $dir.FullName $spec[$n]
+              if(!(Test-Path -LiteralPath $p -PathType Leaf)){break}
+              $info=Get-Item -LiteralPath $p
+              $v=$info.VersionInfo
+              $version=[Version]::new($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart)
+              if($version -lt $minimum -or $info.Length -lt 1024 -or $info.Length -gt 10MB){break}
+              $sig=Get-AuthenticodeSignature -LiteralPath $p
+              if($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(,|$)'){break}
+              $candidate+=@{name=$n;source=$p;version=$version.ToString();bytes=$info.Length;sha256=(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant();signer=$sig.SignerCertificate.Subject;thumbprint=$sig.SignerCertificate.Thumbprint;relative_redist=$spec[$n]}
+            }
+            if($candidate.Count -eq 4){$chosen=$dir.Name;$records=$candidate;break}
+          }
+          if(!$chosen){throw 'no complete Microsoft-signed x64 redist >= compiler found'}
+          foreach($item in $records){
+            $out=Join-Path 'final' $item.name
+            Copy-Item -LiteralPath $item.source -Destination $out
+            if((Get-FileHash -LiteralPath $out).Hash -ne $item.sha256 -or (Get-AuthenticodeSignature -LiteralPath $out).Status -ne 'Valid'){throw 'CRT altered or signature invalid'}
+            $item.Remove('source')
+          }
+          @'
+          Microsoft Visual C++ app-local redistributable DLLs
+          The four Microsoft-signed, unmodified x64 runtime files are third-party Microsoft components from the installed Visual Studio 2022 Redist tree, not MIT-licensed ChatVoice or ggml source. The build uses VS2022 on a GitHub-hosted runner. Distribution is subject to the applicable Microsoft Software License Terms for Visual Studio and its Distributable Code list. The runtime files are supplied only as dependencies of the optional ChatVoice GPU component; no installer or global system modification.
+          Distributable Code: https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+          Deployment: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+          License directory: https://visualstudio.microsoft.com/license-terms/
+          Microsoft copyright and embedded signatures remain intact.
+          '@ | Set-Content -LiteralPath final/licenses/Microsoft-CRT-NOTICE.txt -Encoding utf8NoBOM
+          $paths=@(Get-ChildItem final -Recurse -File | ForEach-Object { [ordered]@{path=$_.FullName.Substring((Resolve-Path final).Path.Length+1).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()} })
+          if($paths.Count -ne 16){throw 'unexpected final member count'}
+          $manifest=[ordered]@{schema=2;native_build_sha256='fcdb6485ba730b40eacb3a04ae41318bb50d1decc09c75e53813c8298001a439';native_build_run=52629980898;native_build_artifact=18193605929;native_build_commit='864e57b3e27260e97f877ed3ebf163ed6d44769c';native=$m.native;ggml=$m.ggml;cuda=$m.cuda;abi=$m.abi;arch=$m.arch;msvc_build=$m.msvc;crt_redist_version_dir=$chosen;crt=@($records);runner=$env:ImageVersion;files=$paths}
+          $manifest|ConvertTo-Json -Depth 8|Set-Content -LiteralPath final/manifest.json -Encoding utf8NoBOM
+          Compress-Archive -Path final/* -DestinationPath qwen-native-cu128-sm86-sm89-sm120.zip -CompressionLevel Optimal
+          $out=Get-Item -LiteralPath qwen-native-cu128-sm86-sm89-sm120.zip
+          if($out.Length -gt 65MB){throw 'bounded package cap exceeded'}
+          Get-FileHash -LiteralPath $out.FullName -Algorithm SHA256
+      - name: Upload final bounded QA artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: qwen-native-cu128-sm86-sm89-sm120-final
+          path: qwen-native-cu128-sm86-sm89-sm120.zip
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  attest:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: qwen-native-cu128-sm86-sm89-sm120-final
+          path: verified
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: verified/qwen-native-cu128-sm86-sm89-sm120.zip
