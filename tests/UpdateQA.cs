@@ -25,7 +25,7 @@ namespace ChatVoice {
     }return mem.ToArray();
    }
   }
-  static string Tag="v1.0.0-rc.11";static string AssetName=ReleaseUpdater.AssetName(ReleaseVersion.Parse(Tag));
+  static string Tag="v1.0.0-rc.12";static string AssetName=ReleaseUpdater.AssetName(ReleaseVersion.Parse(Tag));
   static string Record(string tag,byte[] content,bool draft=false,bool pre=true,string hash=null,string url=null,long? size=null,bool duplicate=false){
    string name=ReleaseUpdater.AssetName(ReleaseVersion.Parse(tag));string expected=ReleaseUpdater.ReleasePage+"/download/"+tag+"/"+name;
    var asset=new{state="uploaded",name=name,browser_download_url=url??expected,digest="sha256:"+(hash??Hash(content)),size=size??content.Length};
@@ -44,13 +44,13 @@ namespace ChatVoice {
    string root=Path.Combine(Path.GetTempPath(),"ChatVoice-UpdateQA-"+Guid.NewGuid().ToString("N"));Paths.Root=root;Directory.CreateDirectory(root);
    try{
     byte[] bundle=Zip();
-    OK("strict semver, rc12 after rc11, final after rc",ReleaseVersion.Parse("v1.0.0-rc.12").CompareTo(ReleaseVersion.Parse("v1.0.0-rc.11"))>0&&ReleaseVersion.Parse("v1.0.0").CompareTo(Current)>0&&ReleaseVersion.Parse("v1.0.1").CompareTo(Current)>0);
+    OK("strict semver, rc12 after rc11, final after rc",ReleaseVersion.Parse("v1.0.0-rc.13").CompareTo(ReleaseVersion.Parse("v1.0.0-rc.12"))>0&&ReleaseVersion.Parse("v1.0.0").CompareTo(Current)>0&&ReleaseVersion.Parse("v1.0.1").CompareTo(Current)>0);
     OK("malformed tags rejected",new[]{"v1.00.0","v1.0.0-rc.0","v1.0.0+build","v1.0.0/../x","v9999999.1.1","v1.0.0\n"}.All(x=>ReleaseVersion.Parse(x)==null));
-    var chosen=ReleaseUpdater.Select(List(Record("v1.0.0-rc.11",bundle),Record("v1.0.0-rc.12",bundle),Record("v1.0.0-rc.13",bundle,true)),Current);
-    OK("latest numeric RC, draft ignored",chosen.Version.Tag=="v1.0.0-rc.12");
-    OK("stable release preferred",ReleaseUpdater.Select(List(Record("v1.0.0-rc.12",bundle),Record("v1.0.0",bundle,false,false)),Current).Version.Tag=="v1.0.0");
+    var chosen=ReleaseUpdater.Select(List(Record("v1.0.0-rc.12",bundle),Record("v1.0.0-rc.13",bundle),Record("v1.0.0-rc.14",bundle,true)),Current);
+    OK("latest numeric RC, draft ignored",chosen.Version.Tag=="v1.0.0-rc.13");
+    OK("stable release preferred",ReleaseUpdater.Select(List(Record("v1.0.0-rc.13",bundle),Record("v1.0.0",bundle,false,false)),Current).Version.Tag=="v1.0.0");
     OK("stable channel ignores prereleases",ReleaseUpdater.Select(List(Record("v1.1.0-rc.1",bundle)),ReleaseVersion.Parse("v1.0.0"))==null);
-    OK("equal/rollback not offered",ReleaseUpdater.Select(List(Record("v1.0.0-rc.10",bundle),Record("v1.0.0-rc.9",bundle)),Current)==null);
+    OK("equal/rollback not offered",ReleaseUpdater.Select(List(Record("v1.0.0-rc.11",bundle),Record("v1.0.0-rc.10",bundle)),Current)==null);
     OK("missing/bad digest fail closed",Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle,hash:"")),Current))&&Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle).Replace("sha256:","md5:")),Current)));
     OK("pin repo/asset URL",Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle,url:"https://github.com/wrong/wrong/releases/download/"+Tag+"/"+AssetName)),Current)));
     OK("reject ambiguous latest/missing assets",Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle,duplicate:true)),Current))&&Denied(()=>ReleaseUpdater.Select(List(Record(Tag,bundle),Record(Tag,bundle)),Current)));

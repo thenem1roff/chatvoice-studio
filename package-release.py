@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Developer packaging. Only explicitly listed public inputs; never include private QA data."""
-import hashlib, os, pathlib, re, subprocess, zipfile
+import hashlib, json, os, pathlib, re, subprocess, sys, zipfile
 import prepare_assets
 root=pathlib.Path(__file__).resolve().parent
 def sha(p):
@@ -20,6 +20,18 @@ env=dict(os.environ,CVS_PACKAGE_EXE=str(files["ChatVoiceStudio.exe"]))
 ps="[Reflection.AssemblyName]::GetAssemblyName($env:CVS_PACKAGE_EXE).Version.ToString(); ([Reflection.Assembly]::ReflectionOnlyLoadFrom($env:CVS_PACKAGE_EXE).GetCustomAttributesData() | Where-Object { $_.AttributeType.FullName -eq 'System.Reflection.AssemblyConfigurationAttribute' }).ConstructorArguments.Value"
 actual=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",ps],env=env,text=True).strip().splitlines()
 if actual!=[expected,"Release"]: raise SystemExit("Build assembly version/configuration does not match release tag")
+# The optimized multi-architecture native artifact is mandatory for a public RC11.
+# A baseline ZIP is explicitly named development-only and must never be published.
+lock_path=root/"assets/qwen-native-lock.json"
+lock=json.loads(lock_path.read_text(encoding="utf-8"))
+baseline="--development-baseline" in sys.argv[1:]
+if not any(a["kind"]=="native-zip" for a in lock["assets"]) and not baseline:
+ raise SystemExit("RC11 public package blocked: optimized attested native artifact lock not yet installed")
+# Inspect embedded resources via reflection-only metadata loading, not by executing the app.
+ps_resources="$a=[Reflection.Assembly]::ReflectionOnlyLoadFrom($env:CVS_PACKAGE_EXE); foreach($n in @('ChatVoice.Assets.QwenWorker.exe','ChatVoice.Assets.QwenNativeLock.json')){$s=$a.GetManifestResourceStream($n); if(!$s){throw 'Missing resource'};try{$h=[Security.Cryptography.SHA256]::Create();try{[BitConverter]::ToString($h.ComputeHash($s)).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}finally{$s.Dispose()}}"
+resource_hashes=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",ps_resources],env=env,text=True).strip().splitlines()
+if resource_hashes!=[sha(root/"dist/QwenWorker.exe"),sha(lock_path)]:
+ raise SystemExit("Embedded Qwen worker / manifest binary mismatch")
 binary=files["ChatVoiceStudio.exe"].read_bytes()
 for test_marker in ("CHATVOICE_INSTALLER_QA_ID","InstallerTest","QaActive","TestTransport","QA - NEVER DISTRIBUTE"):
  if test_marker.encode("ascii") in binary or test_marker.encode("utf-16le") in binary:
@@ -41,7 +53,7 @@ for n in ["DEPENDENCIES.md","DEVELOPMENT.md","LOCAL-ENGINE.md","QA-PUBLIC.md","S
 for n in ["ONNXRUNTIME-MIT.txt","ONNXRUNTIME-ThirdPartyNotices.txt","SHERPA-APACHE-2.0.txt","SUPERTONE-Code-MIT.txt","SUPERTONIC-OpenRAIL-M.txt","TERMS-SUPERTONIC-RU.md"]:
  files["licenses/"+n]=root/"licenses"/n
 manifest="".join(sha(p)+"  "+n+"\n" for n,p in sorted(files.items()))
-out=root/"dist"/("ChatVoice-Studio-"+tag+"-Windows-x64.zip")
+out=root/"dist"/("ChatVoice-Studio-"+tag+("-DEVELOPMENT-BASELINE" if baseline else "")+"-Windows-x64.zip")
 with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=5,allowZip64=False) as z:
  for name,p in sorted(files.items()):z.write(p,name)
  z.writestr("SHA256SUMS.txt",manifest)

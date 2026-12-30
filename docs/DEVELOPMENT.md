@@ -34,3 +34,5 @@ RC9: UI владеет изменяемой копией Config, Engine.ForUi п
 5. Каталог и данные голосов не входят в portable ZIP, пути RC8/9 не меняются. Запускайте `test.cmd` и native проверку с синтетическими профилями; реальные личные голоса не нужны. DPAPI receipt в локальном профиле не публиковать. Встроенный банк не редактировать.
 
 `VoiceProfiles.cs`: каталог, строгий fixed-size binary, локальный индекс/DPAPI receipt, атомарное сохранение и временный aggregate. `VoiceManager.cs`: только явная сеть, кнопки установки/выбора/удаления. `tests/VoiceProfilesQA.cs`: синтетические записи, отказ неподходящих данных, offline/DPAPI и реальные PCM. В поставляемом RC10 каталоге нет фиктивных голосов; он изначально пуст.
+
+RC11: build.cmd сначала компилирует отдельный x64 QwenWorker.exe из двух исходников и встраивает его, lock и notice в основной EXE. Не копируйте worker рядом с приложением или в обычный ZIP. Optional CUDA runtime — независимый pinned CI asset, exact verified SHA, отдельная упаковка CRT. package-release.py проверяет embedded resource digests, не выпускает baseline-only lock. Сборка и тестирование Windows, приватные данные и исходные аудио никогда не публикуются.

@@ -1,0 +1,216 @@
+{
+  "schema": 2,
+  "platform": "win_amd64",
+  "native_version": "0.2.3",
+  "cuda": "12.8.1",
+  "native_cuda_architectures": "86-real;89-real;120a-real",
+  "attestation_verified": true,
+  "attestation_source_commit": "9475e860a2b8ed7995414f86b57ba7b109a80925",
+  "native_source_commit": "965170af9a12ab3e4d33b115af2cb582771e31f5",
+  "assets": [
+    {
+      "kind": "native-zip",
+      "filename": "qwen-native-cu128-sm86-sm89-sm120.zip",
+      "url": "https://github.com/thenem1roff/chatvoice-studio/releases/download/v1.0.0-rc.11/qwen-native-cu128-sm86-sm89-sm120.zip",
+      "bytes": 53235742,
+      "sha256": "92ae635698efc30f393784c5e513bf11d947962b3c7c4254faa8fd5c68a965f9",
+      "source": "thenem1roff/chatvoice-studio GitHub Actions packaging run 52636825254 artifact 18194470528",
+      "build_commit": "864e57b3e27260e97f877ed3ebf163ed6d44769c",
+      "package_commit": "9475e860a2b8ed7995414f86b57ba7b109a80925",
+      "native_build_sha256": "fcdb6485ba730b40eacb3a04ae41318bb50d1decc09c75e53813c8298001a439",
+      "native_revision": "965170af9a12ab3e4d33b115af2cb582771e31f5",
+      "ggml_revision": "c044c6f03892f9d5e98213b05f8afea1f8b0d3c9",
+      "architecture": [
+        "86-real",
+        "89-real",
+        "120a-real"
+      ],
+      "license": "MIT and Microsoft app-local redistributable terms",
+      "crt_version": "14.44.35211.0",
+      "members": [
+        {
+          "path": "ggml-base.dll",
+          "destination": "bin/ggml-base.dll",
+          "bytes": 650752,
+          "sha256": "dd388bb2b32d528328768f36b29b96c151a845cca0f38d970ee096a2ac694280"
+        },
+        {
+          "path": "ggml-cpu.dll",
+          "destination": "bin/ggml-cpu.dll",
+          "bytes": 805888,
+          "sha256": "3f19829c3d20e453709f3b1846ad9657702f7d38fe0a0a02fc465feb7d03e949"
+        },
+        {
+          "path": "ggml-cuda.dll",
+          "destination": "bin/ggml-cuda.dll",
+          "bytes": 64388096,
+          "sha256": "a4791ce232e8ea969e1698e4007ecf249948213231c232ff058f9dc7caea6e17"
+        },
+        {
+          "path": "ggml.dll",
+          "destination": "bin/ggml.dll",
+          "bytes": 67072,
+          "sha256": "42fd8293d320bdfca0f62e5fe2e649e68d47c416636af7e387d71f7b6052673b"
+        },
+        {
+          "path": "msvcp140.dll",
+          "destination": "bin/msvcp140.dll",
+          "bytes": 557728,
+          "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
+        },
+        {
+          "path": "qwen.dll",
+          "destination": "bin/qwen.dll",
+          "bytes": 359936,
+          "sha256": "77b29d74fe687216f4ab630db06f834939dc510709332163bc700f115c54bfac"
+        },
+        {
+          "path": "vcomp140.dll",
+          "destination": "bin/vcomp140.dll",
+          "bytes": 193152,
+          "sha256": "55aba23cdcd6484fbb06f4155b8ca75adfce7a881f10afd0c49457165e677164"
+        },
+        {
+          "path": "vcruntime140_1.dll",
+          "destination": "bin/vcruntime140_1.dll",
+          "bytes": 49792,
+          "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+        },
+        {
+          "path": "vcruntime140.dll",
+          "destination": "bin/vcruntime140.dll",
+          "bytes": 124544,
+          "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+        },
+        {
+          "path": "licenses/GGML-MIT.txt",
+          "destination": "licenses/native-build-NOTICE.txt",
+          "bytes": 1099,
+          "sha256": "bcd8ec749126d45cb06737d0690295d73df4b6e7e194205bcf91190368f27285"
+        },
+        {
+          "path": "licenses/Microsoft-CRT-NOTICE.txt",
+          "destination": "licenses/microsoft-crt-NOTICE.txt",
+          "bytes": 871,
+          "sha256": "71c56cd2005a85229d6f89651420455e914e753693653a42d9a73a9b50b25d36"
+        },
+        {
+          "path": "licenses/Qwen-native-MIT.txt",
+          "destination": "licenses/native-build-LICENSE.txt",
+          "bytes": 1087,
+          "sha256": "cddbecd5db98ec5bd44af3e7221b6d44c3e9fed1c92940a3be5b0080c9b86475"
+        }
+      ]
+    },
+    {
+      "kind": "wheel",
+      "name": "nvidia-cuda-runtime-cu12",
+      "version": "12.8.90",
+      "filename": "nvidia_cuda_runtime_cu12-12.8.90-py3-none-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/30/a5/a515b7600ad361ea14bfa13fb4d6687abf500adc270f19e89849c0590492/nvidia_cuda_runtime_cu12-12.8.90-py3-none-win_amd64.whl",
+      "bytes": 944318,
+      "sha256": "c0c6027f01505bfed6c3b21ec546f69c687689aad5f1a377554bc6ca4aa993a8",
+      "license": "NVIDIA Proprietary Software",
+      "members": [
+        {
+          "path": "nvidia/cuda_runtime/bin/cudart64_12.dll",
+          "bytes": 573952,
+          "sha256": "c2c9a9c22a9bcba90e261825968836787b331038047a26770cffb7a583c28344",
+          "verification": "vendor wheel RECORD; independently verify full wheel bytes before extracting",
+          "destination": "bin/cudart64_12.dll"
+        },
+        {
+          "path": "nvidia_cuda_runtime_cu12-12.8.90.dist-info/License.txt",
+          "bytes": 59262,
+          "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd",
+          "verification": "vendor wheel RECORD; independently verify full wheel bytes before extracting",
+          "destination": "licenses/nvidia-cuda-runtime-cu12-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "kind": "wheel",
+      "name": "nvidia-cublas-cu12",
+      "version": "12.8.4.1",
+      "filename": "nvidia_cublas_cu12-12.8.4.1-py3-none-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/70/61/7d7b3c70186fb651d0fbd35b01dbfc8e755f69fd58f817f3d0f642df20c3/nvidia_cublas_cu12-12.8.4.1-py3-none-win_amd64.whl",
+      "bytes": 567544208,
+      "sha256": "47e9b82132fa8d2b4944e708049229601448aaad7e6f296f630f2d1a32de35af",
+      "license": "NVIDIA Proprietary Software",
+      "members": [
+        {
+          "path": "nvidia/cublas/bin/cublas64_12.dll",
+          "bytes": 113716224,
+          "sha256": "9513540e4ec4c51ee9e7304138c2cc255c29a8c181f9e80c38efa25738becd99",
+          "verification": "vendor wheel RECORD; independently verify full wheel bytes before extracting",
+          "destination": "bin/cublas64_12.dll"
+        },
+        {
+          "path": "nvidia/cublas/bin/cublasLt64_12.dll",
+          "bytes": 674667520,
+          "sha256": "b199d1ff892a81b7fd3d57ba1781549609b41500b36008fef326038393ad46c7",
+          "verification": "vendor wheel RECORD; independently verify full wheel bytes before extracting",
+          "destination": "bin/cublasLt64_12.dll"
+        },
+        {
+          "path": "nvidia_cublas_cu12-12.8.4.1.dist-info/License.txt",
+          "bytes": 59262,
+          "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd",
+          "verification": "vendor wheel RECORD; independently verify full wheel bytes before extracting",
+          "destination": "licenses/nvidia-cublas-cu12-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "kind": "model",
+      "filename": "qwen-talker-0.6b-base-Q8_0.gguf",
+      "url": "https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/b7ee2e8c7459c3bea99da23e3d178125a7d1713c/qwen-talker-0.6b-base-Q8_0.gguf",
+      "bytes": 992615488,
+      "sha256": "d54dbaf10591421fa764ed630d764efa717ae40cd959bd48c66d4eb1af226426",
+      "license": "Apache-2.0",
+      "revision": "b7ee2e8c7459c3bea99da23e3d178125a7d1713c",
+      "repo": "Serveurperso/Qwen3-TTS-GGUF"
+    },
+    {
+      "kind": "model",
+      "filename": "qwen-tokenizer-12hz-Q8_0.gguf",
+      "url": "https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/b7ee2e8c7459c3bea99da23e3d178125a7d1713c/qwen-tokenizer-12hz-Q8_0.gguf",
+      "bytes": 291150624,
+      "sha256": "1883beeed99348fc35e23dd225e9082f93f6f8c109330a33d935baa8acdbfd94",
+      "license": "Apache-2.0",
+      "revision": "b7ee2e8c7459c3bea99da23e3d178125a7d1713c",
+      "repo": "Serveurperso/Qwen3-TTS-GGUF"
+    },
+    {
+      "kind": "model-notice",
+      "filename": "README.md",
+      "url": "https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/b7ee2e8c7459c3bea99da23e3d178125a7d1713c/README.md",
+      "bytes": 4940,
+      "sha256": "120cf739d983f43444432165bc88fca51869199dccb5ba9a8edc7587144fa409",
+      "license": "Apache-2.0",
+      "revision": "b7ee2e8c7459c3bea99da23e3d178125a7d1713c",
+      "repo": "Serveurperso/Qwen3-TTS-GGUF"
+    },
+    {
+      "kind": "model",
+      "filename": "qwen-talker-0.6b-base-Q4_K_M.gguf",
+      "url": "https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/b7ee2e8c7459c3bea99da23e3d178125a7d1713c/qwen-talker-0.6b-base-Q4_K_M.gguf",
+      "bytes": 628905056,
+      "sha256": "4b468ec7b1f62b90ef4ca316c0aa57deadfd54b2cf9651703ea753cedaf04226",
+      "license": "Apache-2.0",
+      "revision": "b7ee2e8c7459c3bea99da23e3d178125a7d1713c",
+      "repo": "Serveurperso/Qwen3-TTS-GGUF"
+    },
+    {
+      "kind": "model",
+      "filename": "qwen-tokenizer-12hz-Q4_K_M.gguf",
+      "url": "https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/b7ee2e8c7459c3bea99da23e3d178125a7d1713c/qwen-tokenizer-12hz-Q4_K_M.gguf",
+      "bytes": 254974752,
+      "sha256": "cf3788b4d50aaa665fb6e57c170396aae03a3555fea52d2b5d0cda902d658039",
+      "license": "Apache-2.0",
+      "revision": "b7ee2e8c7459c3bea99da23e3d178125a7d1713c",
+      "repo": "Serveurperso/Qwen3-TTS-GGUF"
+    }
+  ],
+  "download_bytes": 2789375128
+}

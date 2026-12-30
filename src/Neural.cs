@@ -122,6 +122,7 @@ namespace ChatVoice {
 
 
 
+  internal static Task UnloadAndWait(CancellationToken ct){return Task.Run(()=>{ct.ThrowIfCancellationRequested();lock(gate){ct.ThrowIfCancellationRequested();DropUnderLock();Interlocked.Exchange(ref releaseRequested,0);}},ct);}
   static void Load(int requested,CancellationToken ct){
    long revision=VoiceStore.Revision;
    if(model!=null&&threads==requested&&voiceBundle!=null&&voiceBundle.Revision==revision)return;

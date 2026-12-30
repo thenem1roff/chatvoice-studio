@@ -42,3 +42,6 @@ SOFTWARE.
 
 ## Дополнительные профили RC10
 Голосовые векторы для Supertonic распространяются только при наличии соответствующего разрешения/лицензии и под условиями OpenRAIL-M; MIT приложения на них не распространяется. Источник, авторство, происхождение, лицензия и утверждение разрешения предусмотрены для каждого профиля в каталоге. В изначальном каталоге нет личных сэмплов, чужих голосов или фиктивных профилей. Озвучку обозначайте как синтетическую; приложение проверяет данные и целостность, не может самостоятельно подтвердить согласие человека.
+
+### Optional Qwen GPU (RC11)
+The native Qwen worker and downloaded model/runtime have separate licensing. qwentts.cpp/GGML MIT notices and model Apache-2.0 text are embedded and installed with the optional pack; the NVIDIA CUDA and cuBLAS notices from the exact pinned wheels are installed separately. No global Python. Native DLLs from exact GitHub-attested CUDA 12.8.1 sm86/sm89/sm120a build and packaging, unmodified Microsoft-signed app-local CRT 14.44.35211.0 from VS2022 Redist (separate Microsoft terms, no global install), model conversion hashes in assets/qwen-native-lock.json. No personal or synthetic QA reference voice distributed. User must have permission for locally imported reference and identify generated output as synthetic. Development evidence is in source repository docs/QWEN-DEVELOPMENT.md.

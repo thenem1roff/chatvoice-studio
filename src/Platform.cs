@@ -84,6 +84,7 @@ public static class Speech {
  var done=new TaskCompletionSource<bool>();synth.SpeakCompleted+=(o,e)=>{if(e.Cancelled)done.TrySetCanceled();else if(e.Error!=null)done.TrySetException(e.Error);else done.TrySetResult(true);};
  synth.SpeakAsync(text);using(ct.Register(()=>{try{synth.SpeakAsyncCancelAll();}catch{}}))await done.Task.ConfigureAwait(false);ct.ThrowIfCancellationRequested();pcm.Position=0;await sink(pcm,c.Device,gain,ct,first,paused).ConfigureAwait(false);return;}}
  static async Task PlayNeural(Config c,Msg m,string text,Func<int> gain,CancellationToken ct,Action first,Func<bool> paused,Func<Config> current){
+ await QwenTts.UnloadAndWait(ct).ConfigureAwait(false);
  if(!c.NeuralTermsAccepted)throw new InvalidOperationException("Supertonic: сначала примите условия использования на странице «Голоса».");
  checkDevice(c.Device);bool spoken=false;foreach(var part in NeuralPack.Parts(text)){
   ct.ThrowIfCancellationRequested();var policy=current();if(!policy.Enabled||!policy.NeuralTermsAccepted||(policy.Provider!="Supertonic"&&policy.Backup!="Supertonic"))throw new OperationCanceledException("Local voice disabled");
@@ -95,6 +96,12 @@ public static class Speech {
   using(var src=new MemoryStream(pcm,false)){long count=await neuralSink(src,c.Device,gain,ct,spoken?null:first,paused,NeuralPack.SampleRate).ConfigureAwait(false);if(count==0)throw new IOException("Supertonic: пустой звук.");}spoken=true;
  }if(!spoken)throw new IOException("Supertonic: пустой текст.");
  }
+ static async Task PlayQwen(Config c,Msg m,string text,Func<int> gain,CancellationToken ct,Action first,Func<bool> paused,Func<Config> current){
+ checkDevice(c.Device);bool spoken=false;foreach(var part in QwenTts.Parts(text)){
+  ct.ThrowIfCancellationRequested();var policy=current();if(!policy.Enabled||policy.Provider!="Qwen3 GPU")throw new OperationCanceledException("Qwen3: движок отключён");
+  while(paused!=null&&paused())await Task.Delay(20,ct).ConfigureAwait(false);
+  await QwenTts.Play(c,m,part,gain,ct,spoken?null:first,paused,neuralSink).ConfigureAwait(false);spoken=true;
+ }if(!spoken)throw new IOException("Qwen3: пустой текст.");}
  static HttpClient client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(25),MaxResponseContentBufferSize=4*1024*1024};
 
 
@@ -104,9 +111,13 @@ public static class Speech {
 
 
 
- public static async Task Speak(string provider,Config c,Msg m,string text,Ledger ledger,Func<int> gain,Action first,CancellationToken ct,Func<bool> paused,Func<Config> current){
- ct.ThrowIfCancellationRequested();if(provider=="Windows"){await Local(c,m,text,gain,ct,first,paused).ConfigureAwait(false);return;}if(provider=="Supertonic"){await PlayNeural(c,m,text,gain,ct,first,paused,current).ConfigureAwait(false);return;}
- if(provider!="Yandex")throw new InvalidOperationException("Неизвестный провайдер");
+ static readonly SemaphoreSlim modelOperation=new SemaphoreSlim(1,1);
+ internal static async Task Exclusive(Func<Task> work,CancellationToken ct){await modelOperation.WaitAsync(ct).ConfigureAwait(false);try{await work().ConfigureAwait(false);}finally{modelOperation.Release();}}
+ public static Task Speak(string provider,Config c,Msg m,string text,Ledger ledger,Func<int> gain,Action first,CancellationToken ct,Func<bool> paused,Func<Config> current){return Exclusive(()=>SpeakCore(provider,c,m,text,ledger,gain,first,ct,paused,current),ct);}
+ static async Task SpeakCore(string provider,Config c,Msg m,string text,Ledger ledger,Func<int> gain,Action first,CancellationToken ct,Func<bool> paused,Func<Config> current){
+ ct.ThrowIfCancellationRequested();if(provider=="Windows"){await QwenTts.UnloadAndWait(ct).ConfigureAwait(false);await Local(c,m,text,gain,ct,first,paused).ConfigureAwait(false);return;}if(provider=="Supertonic"){await PlayNeural(c,m,text,gain,ct,first,paused,current).ConfigureAwait(false);return;}
+ if(provider=="Qwen3 GPU"){await PlayQwen(c,m,text,gain,ct,first,paused,current).ConfigureAwait(false);return;}
+ if(provider!="Yandex")throw new InvalidOperationException("Неизвестный провайдер");await QwenTts.UnloadAndWait(ct).ConfigureAwait(false);
  long generation=MemoryAudio.Generation;string cacheKey=J.Write(new object[]{provider,c.YandexVoice,c.YandexLang,c.YandexEmotion,m.Voice,c.Speed,text});byte[] hit;if(c.Cache&&(hit=MemoryAudio.Get(cacheKey))!=null){using(var buffered=new MemoryStream(hit,false))await sink(buffered,c.Device,gain,ct,first,paused).ConfigureAwait(false);return;}
  string k=getSecret(provider);if(string.IsNullOrWhiteSpace(k))throw new InvalidOperationException("Нет ключа "+provider);
  using(var rq=new HttpRequestMessage(HttpMethod.Post,"https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize")){

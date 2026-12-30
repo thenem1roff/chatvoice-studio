@@ -21,7 +21,7 @@ namespace ChatVoice {
    }
   }
   internal static UpdateRelease Release(string path,bool immutable=true,string wrong=null){
-   var ver=ReleaseVersion.Parse("v1.0.0-rc.11");string name=ReleaseUpdater.AssetName(ver);return new UpdateRelease(ver,name,wrong??Installer.FileHash(path,CancellationToken.None),ReleaseUpdater.ReleasePage+"/download/"+ver.Tag+"/"+name,new FileInfo(path).Length,immutable);
+   var ver=ReleaseVersion.Parse("v1.0.0-rc.12");string name=ReleaseUpdater.AssetName(ver);return new UpdateRelease(ver,name,wrong??Installer.FileHash(path,CancellationToken.None),ReleaseUpdater.ReleasePage+"/download/"+ver.Tag+"/"+name,new FileInfo(path).Length,immutable);
   }
   internal static void ExtractTest(string zip,string install){
    Directory.CreateDirectory(install);using(var z=new ZipArchive(File.OpenRead(zip),ZipArchiveMode.Read,false)){foreach(var e in z.Entries){if(!ReleaseUpdater.SafeName(e.FullName))throw new Exception("fixture path");string target=Path.Combine(install,e.FullName.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(target));using(var from=e.Open())using(var to=File.Create(target))from.CopyTo(to);}}

@@ -10,7 +10,7 @@ $profile=Join-Path $root 'profile'
 $updates=Join-Path $profile 'updates'
 New-Item -ItemType Directory -Force $updates | Out-Null
 $oldZip=Join-Path $root 'old.zip'
-$newZip=Join-Path $updates 'ChatVoice-Studio-v1.0.0-rc.11-Windows-x64.zip'
+$newZip=Join-Path $updates 'ChatVoice-Studio-v1.0.0-rc.12-Windows-x64.zip'
 $oldExe=Join-Path $base 'QA-old.exe';$nextExe=Join-Path $base 'QA-new.exe'
 if($Scenario -eq 'wrong-version'){$nextExe=$oldExe}
 if($Scenario -eq 'bad-exe'){$nextExe=Join-Path $root 'invalid-exe.txt';[IO.File]::WriteAllText($nextExe,'synthetic invalid executable')}

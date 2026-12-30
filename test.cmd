@@ -8,7 +8,7 @@ if not exist "%SPEECH%" for /f "delims=" %%A in ('where /r "%WINDIR%\Microsoft.N
 if not exist "%SPEECH%" (echo System.Speech.dll not found.& exit /b 3)
 if not exist dist mkdir dist
 copy /y lib\*.dll dist\ >nul
-set "REF=/r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.Web.Extensions.dll /r:System.Xml.dll"
+set "REF=/r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /r:System.Xml.dll"
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /out:dist\CoreQA.exe %REF% src\Core.cs src\SafetyDictionary.cs src\SafetyCatalogData.cs tests\CoreQA.cs
 if errorlevel 1 exit /b 1
 dist\CoreQA.exe
@@ -28,6 +28,18 @@ if errorlevel 1 exit /b 1
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /define:QA /main:ChatVoice.InstallerQA /out:dist\InstallerQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\InstallerQA.cs
 if errorlevel 1 exit /b 1
 dist\InstallerQA.exe
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /main:ChatVoice.QwenAssetsQA /define:PACK_QA_STANDALONE /out:dist\QwenAssetsQA.exe %REF% /resource:assets\qwen-native-lock.json,ChatVoice.Assets.QwenNativeLock.json src\QwenAssets.cs tests\QwenAssetsQA.cs
+if errorlevel 1 exit /b 1
+dist\QwenAssetsQA.exe
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /main:ChatVoice.QwenPcmQA /out:dist\QwenPcmQA.exe src\QwenNativeAbi.cs src\QwenNativeWorker.cs src\QwenPcmStream.cs tests\QwenPcmQA.cs
+if errorlevel 1 exit /b 1
+dist\QwenPcmQA.exe
+if errorlevel 1 exit /b 1
+"%CSC%" /nologo /target:exe /platform:x64 /main:ChatVoice.QwenNativeBenchQA /out:dist\QwenNativeBenchQA.exe %REF% /r:"%SPEECH%" /r:lib\sherpa-onnx.dll src\*.cs tests\QwenNativeBenchQA.cs
+if errorlevel 1 exit /b 1
+dist\QwenNativeBenchQA.exe
 if errorlevel 1 exit /b 1
 if not exist voices\Supertonic3\tts.json exit /b 0
 xcopy /e /i /y voices dist\voices >nul
