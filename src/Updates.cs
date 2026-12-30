@@ -34,9 +34,9 @@ namespace ChatVoice {
  }
  public sealed class UpdateFailure : IOException {public UpdateFailure(string text):base(text){}}
  public sealed class ReleaseUpdater : IDisposable {
-  public const string PublishedTag="v1.0.0-rc.12";
+  public const string PublishedTag="v1.0.0-rc.13";
 #if QA_NEXT
-   public const string CurrentTag="v1.0.0-rc.13";
+   public const string CurrentTag="v1.0.0-rc.14";
 #else
    public const string CurrentTag=PublishedTag;
 #endif
@@ -207,6 +207,13 @@ namespace ChatVoice {
    }
   }
   static void NoReparse(string p){if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new UpdateFailure("Папка загрузок является ссылкой. Сохранение отменено.");}
+  internal static void VerifySaved(UpdateRelease release,CancellationToken ct){
+   string dir=DownloadFolder;NoReparse(Paths.Root);NoReparse(dir);string path=Path.Combine(dir,release.Name);NoReparse(path);ct.ThrowIfCancellationRequested();
+   using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+    if(hold.Length!=release.Size||Installer.FileHash(path,ct)!=release.Hash)throw new UpdateFailure("Сохранённый ZIP не соответствует релизу. Переместите старый ZIP из папки загрузок и скачайте обновление заново.");
+    ValidateArchive(path,ct);
+   }
+  }
   public static string DownloadFolder {get{return Path.Combine(Paths.Root,"updates");}}
   public async Task<string> Download(UpdateRelease release,CancellationToken ct,Action<int> progress){
    if(release==null||release.Version.CompareTo(ReleaseVersion.Parse(CurrentTag))<=0||release.Name!=AssetName(release.Version)||release.Url!=ExpectedUrl(release.Version)||!Hex.IsMatch(release.Hash)||release.Size<1||release.Size>MaxArchive)throw BadRelease();

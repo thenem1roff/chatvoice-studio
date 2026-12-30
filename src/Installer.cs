@@ -41,7 +41,7 @@ namespace ChatVoice {
   internal static bool QaActive{get{return QaSuffix()!="";}}
   internal static void QaProfile(){if(QaActive)Paths.Root=Path.Combine(Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_ROOT"),"profile");}
   internal static void QaReport(string value){if(QaActive)File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_ROOT"),"result.txt"),value+Environment.NewLine);}
-  internal static UpdateRelease QaRelease(string path){var ver=ReleaseVersion.Parse("v1.0.0-rc.13");string name=ReleaseUpdater.AssetName(ver);return new UpdateRelease(ver,name,FileHash(path,CancellationToken.None),ReleaseUpdater.ReleasePage+"/download/"+ver.Tag+"/"+name,new FileInfo(path).Length,true);}
+  internal static UpdateRelease QaRelease(string path){var ver=ReleaseVersion.Parse("v1.0.0-rc.14");string name=ReleaseUpdater.AssetName(ver);return new UpdateRelease(ver,name,FileHash(path,CancellationToken.None),ReleaseUpdater.ReleasePage+"/download/"+ver.Tag+"/"+name,new FileInfo(path).Length,true);}
   internal static Action<string> QaAfterSwap;
 #endif
   static int BootTimeout(){
@@ -75,7 +75,11 @@ namespace ChatVoice {
    if(string.Equals(full,Full(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),StringComparison.OrdinalIgnoreCase))throw Manual();
    AssertNoLinks(full);if(requireEntry&&(!File.Exists(P(full,Exe))||!File.Exists(P(full,Manifest))))throw Manual();
   }
-  internal static bool Candidate(){try{CheckInstall(CurrentInstall);if(File.Exists(MarkerPath(CurrentInstall)))return false;ExactLayout(CurrentInstall,ReadManifest(CurrentInstall).Keys,false);return true;}catch{return false;}}
+  internal static string CandidateIssue(string install){try{CheckInstall(install);if(File.Exists(MarkerPath(install)))return "В этой папке уже есть незавершённое обновление.";ExactLayout(install,ReadManifest(install).Keys,false,false,true);return "";}catch(UpdateFailure e){return e.Message;}catch{return "Не удалось проверить папку приложения. Распакуйте полный архив в отдельную папку.";}}
+  internal static bool Candidate(){return CandidateIssue(CurrentInstall)=="";}
+  // Never open, hash, back up, copy, rename or delete private voice files. Package and staging stay strict.
+  static bool LooseVoice(string name){return name.StartsWith("voices/",StringComparison.Ordinal)&&name.IndexOf('/',7)<0&&name.Length>7+".cvqvoice".Length&&name.EndsWith(".cvqvoice",StringComparison.OrdinalIgnoreCase);}
+  internal static BundleTree VerifyInstalled(string root,string expectedManifest,bool pending,CancellationToken ct){return VerifyTree(root,expectedManifest,pending,ct,true);}
   internal static string FileHash(string path,CancellationToken ct){
    AssertNoLinks(path);using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))using(var sha=SHA256.Create()){
     var b=new byte[131072];int n;while((n=f.Read(b,0,b.Length))>0){ct.ThrowIfCancellationRequested();sha.TransformBlock(b,0,n,b,0);}sha.TransformFinalBlock(new byte[0],0,0);
@@ -98,17 +102,18 @@ namespace ChatVoice {
    AssertNoLinks(here);foreach(var file in Directory.EnumerateFiles(here)){AssertNoLinks(file);files.Add(file.Substring(root.Length+1).Replace('\\','/'));if(files.Count>1000)throw Manual();}
    foreach(var dir in Directory.EnumerateDirectories(here)){AssertNoLinks(dir);dirs.Add(dir.Substring(root.Length+1).Replace('\\','/'));if(dirs.Count>1000)throw Manual();Enumerate(root,dir,files,dirs);}
   }
-  static void ExactLayout(string root,IEnumerable<string> names,bool pending,bool allowMissing=false){
+  static void ExactLayout(string root,IEnumerable<string> names,bool pending,bool allowMissing=false,bool installed=false){
    var files=new List<string>();var dirs=new List<string>();Enumerate(root,root,files,dirs);
    var wanted=new HashSet<string>(names,StringComparer.Ordinal);wanted.Add(Manifest);if(pending)wanted.Add(Marker);
+   if(installed){files.RemoveAll(n=>!wanted.Contains(n)&&LooseVoice(n));if(files.Any(n=>!wanted.Contains(n)))throw Fail("В папке программы есть посторонние файлы. Автозамена недоступна: распакуйте весь ZIP в новую пустую папку. Исходная папка останется без изменений.");}
    if(allowMissing?files.Any(n=>!wanted.Contains(n))||pending&&!files.Contains(Marker):!wanted.SetEquals(files))throw Manual();var expectedDirs=new HashSet<string>(StringComparer.Ordinal);
    foreach(string name in wanted){int i=name.LastIndexOf('/');while(i>0){string d=name.Substring(0,i);expectedDirs.Add(d);i=d.LastIndexOf('/');}}
    if(allowMissing?dirs.Any(n=>!expectedDirs.Contains(n)):!expectedDirs.SetEquals(dirs))throw Manual();
   }
-  internal static BundleTree VerifyTree(string root,string expectedManifest,bool pending,CancellationToken ct){
+  internal static BundleTree VerifyTree(string root,string expectedManifest,bool pending,CancellationToken ct,bool installed=false){
    AssertNoLinks(root);var outp=new BundleTree{ManifestHash=FileHash(P(root,Manifest),ct)};
    if(expectedManifest!=null&&outp.ManifestHash!=expectedManifest)throw Manual();var files=ReadManifest(root);
-   ExactLayout(root,files.Keys,pending);foreach(var item in files){ct.ThrowIfCancellationRequested();string path=P(root,item.Key);var len=new FileInfo(path).Length;
+   ExactLayout(root,files.Keys,pending,false,installed);foreach(var item in files){ct.ThrowIfCancellationRequested();string path=P(root,item.Key);var len=new FileInfo(path).Length;
     if(len<0||len>ReleaseUpdater.MaxExpanded-outp.Bytes||FileHash(path,ct)!=item.Value)throw Manual();
     outp.Bytes+=len;outp.Hashes.Add(item.Key,item.Value);
    }
@@ -146,7 +151,7 @@ namespace ChatVoice {
   internal static InstallPlan Prepare(UpdateRelease release,string archive,string install,CancellationToken ct){
    if(release==null||!release.Immutable||release.Version.CompareTo(ReleaseVersion.Parse(ReleaseUpdater.CurrentTag))<=0||release.Name!=ReleaseUpdater.AssetName(release.Version)||release.Url!=ReleaseUpdater.ReleasePage+"/download/"+release.Version.Tag+"/"+release.Name||!Hex.IsMatch(release.Hash??"")||release.Size<1||release.Size>ReleaseUpdater.MaxArchive)throw Fail("Для автоматической замены необходим новый неизменяемый релиз GitHub.");
    CheckInstall(install);if(File.Exists(MarkerPath(install)))throw Manual();
-   var old=VerifyTree(install,null,false,ct);
+   var old=VerifyInstalled(install,null,false,ct);
    if(new DriveInfo(Path.GetPathRoot(install)).AvailableFreeSpace<old.Bytes+release.Size*2+128L*1024*1024)throw Fail("Недостаточно места для резервной копии и новой версии.");
    var id=Guid.NewGuid().ToString("N");var work=Work(install,id);if(Directory.Exists(work)||File.Exists(work))throw Manual();
    Directory.CreateDirectory(work);AssertNoLinks(work);try{
@@ -177,7 +182,7 @@ namespace ChatVoice {
   // Old and new match the same approved layout. Never overwrite unexpected or user-created content.
   // SHA256SUMS and EXE are replaced last; a crash leaves the entry point present for recovery.
   internal static void SwapFiles(string install,string work,InstallPlan plan,bool rollback,CancellationToken ct){
-   var old=VerifyOldBackup(install,work,plan,ct);var next=rollback?PlanNewTree(plan):VerifyTree(P(work,"new"),plan.NewManifest,false,ct);SameNames(old,next);if(next.Hashes.Any(kv=>plan.NewHashes[kv.Key]!=kv.Value))throw Manual();ExactLayout(install,old.Hashes.Keys,true,rollback);
+   var old=VerifyOldBackup(install,work,plan,ct);var next=rollback?PlanNewTree(plan):VerifyTree(P(work,"new"),plan.NewManifest,false,ct);SameNames(old,next);if(next.Hashes.Any(kv=>plan.NewHashes[kv.Key]!=kv.Value))throw Manual();ExactLayout(install,old.Hashes.Keys,true,rollback,true);
    var source=rollback?old:next;foreach(string name in old.Hashes.Keys.OrderBy(n=>n==Exe?2:n==Manifest?1:0).ThenBy(n=>n,StringComparer.Ordinal)){
     ct.ThrowIfCancellationRequested();string current=P(install,name);bool missing=!File.Exists(current);var installed=missing?null:FileHash(current,ct);
     if((!missing||!rollback)&&installed!=old.Hashes[name]&&installed!=next.Hashes[name])throw Fail("Файлы программы изменились вне обновления. Резервная копия сохранена.");
@@ -192,9 +197,9 @@ namespace ChatVoice {
 #endif
     }finally{if(File.Exists(temp))File.Delete(temp);}
    }
-   VerifyTree(install,source.ManifestHash,true,ct);
+   VerifyInstalled(install,source.ManifestHash,true,ct);
   }
-  internal static void PreflightExisting(string install,CancellationToken ct){CheckInstall(install);VerifyTree(install,null,false,ct);if(File.Exists(MarkerPath(install)))throw Manual();}
+  internal static void PreflightExisting(string install,CancellationToken ct){CheckInstall(install);VerifyInstalled(install,null,false,ct);if(File.Exists(MarkerPath(install)))throw Manual();}
  internal static bool Busy(){
   using(var mutex=new Mutex(false,UpdateMutex)){bool held=false;try{try{held=mutex.WaitOne(0);}catch(AbandonedMutexException){held=true;}return !held;}finally{if(held)mutex.ReleaseMutex();}}
  }
@@ -263,7 +268,7 @@ namespace ChatVoice {
     held=Acquire(update,0);if(!held)throw Fail("Другое обновление уже выполняется.");
     using(var parent=CheckParent(install,plan,Application.ExecutablePath)){
      if(recovery)VerifyOldBackup(install,work,plan,CancellationToken.None);else VerifyStaging(install,work,plan,CancellationToken.None);
-     if(!recovery){SamePublicRelease(plan);VerifyTree(install,plan.OldManifest,false,CancellationToken.None);
+     if(!recovery){SamePublicRelease(plan);VerifyInstalled(install,plan.OldManifest,false,CancellationToken.None);
       WriteNewText(MarkerPath(install),id);plan.Phase="Ready";StorePlan(work,plan);
      }
      using(var ready=EventWaitHandle.OpenExisting(ReadyName(id))){ready.Set();readySet=true;}
@@ -272,11 +277,11 @@ namespace ChatVoice {
     }
     appHeld=Acquire(single,5000);if(!appHeld)throw Fail("Приложение ещё работает. Замена отменена.");
     if(recovery){
-     if(plan.Phase=="Committed"){VerifyTree(install,plan.NewManifest,true,CancellationToken.None);RemoveMarker(install,id);committed=true;}
+     if(plan.Phase=="Committed"){VerifyInstalled(install,plan.NewManifest,true,CancellationToken.None);RemoveMarker(install,id);committed=true;}
      else {plan.Phase="RollingBack";StorePlan(work,plan);SwapFiles(install,work,plan,true,CancellationToken.None);RemoveMarker(install,id);oldRestored=true;}
     }else{
      // Recheck local staged bytes and old install only after ALL parent handles have closed.
-     VerifyStaging(install,work,plan,CancellationToken.None);VerifyTree(install,plan.OldManifest,true,CancellationToken.None);
+     VerifyStaging(install,work,plan,CancellationToken.None);VerifyInstalled(install,plan.OldManifest,true,CancellationToken.None);
      plan.Phase="Mutating";StorePlan(work,plan);applying=true;
      SwapFiles(install,work,plan,false,CancellationToken.None);
      plan.Phase="Booting";StorePlan(work,plan);
@@ -320,22 +325,22 @@ namespace ChatVoice {
   readonly string install,work,id;readonly EventWaitHandle started,commit;public volatile bool Committed;
   public Boot(string dir,string token){install=dir;id=token;work=Work(install,id);var p=ReadPlan(install,work);
    if(p.Phase!="Booting"||p.Tag!=ReleaseUpdater.CurrentTag||!Marked(install,id)||!Busy())throw Manual();
-   VerifyTree(install,p.NewManifest,true,CancellationToken.None);started=EventWaitHandle.OpenExisting(StartedName(id));commit=EventWaitHandle.OpenExisting(CommitName(id));
+   VerifyInstalled(install,p.NewManifest,true,CancellationToken.None);started=EventWaitHandle.OpenExisting(StartedName(id));commit=EventWaitHandle.OpenExisting(CommitName(id));
   }
   public async Task<bool> Shown(){
-   started.Set();bool ok=await Task.Run(()=>commit.WaitOne(65000));if(!ok){try{var p=ReadPlan(install,work);ok=p.Phase=="Committed"&&!Busy();if(ok){bool pending=File.Exists(MarkerPath(install));VerifyTree(install,p.NewManifest,pending,CancellationToken.None);if(pending)RemoveMarker(install,id);}}catch{ok=false;}}
+   started.Set();bool ok=await Task.Run(()=>commit.WaitOne(65000));if(!ok){try{var p=ReadPlan(install,work);ok=p.Phase=="Committed"&&!Busy();if(ok){bool pending=File.Exists(MarkerPath(install));VerifyInstalled(install,p.NewManifest,pending,CancellationToken.None);if(pending)RemoveMarker(install,id);}}catch{ok=false;}}
    if(ok){Committed=true;var cleanup=Task.Run(()=>{for(int i=0;i<20;i++){Thread.Sleep(500);try{if(!Busy()){SafeCleanup(install,work,id);break;}}catch{}}});}return ok;
   }
   public void Dispose(){started.Dispose();commit.Dispose();}
  }
  // Normal startup never reaches the runtime while a partially applied bundle is present.
  // Crash recovery starts an exact self-copy, exits, then restores complete verified old files.
- internal static void CleanupAborted(string install,InstallPlan plan){if(!Busy())try{string work=Work(install,plan.Id);if(File.Exists(MarkerPath(install))){var record=ReadPlan(install,work);if((record.Phase!="Prepared"&&record.Phase!="Ready")||!Marked(install,plan.Id))return;VerifyTree(install,record.OldManifest,true,CancellationToken.None);RemoveMarker(install,plan.Id);}SafeCleanup(install,work,plan.Id);}catch{}}
+ internal static void CleanupAborted(string install,InstallPlan plan){if(!Busy())try{string work=Work(install,plan.Id);if(File.Exists(MarkerPath(install))){var record=ReadPlan(install,work);if((record.Phase!="Prepared"&&record.Phase!="Ready")||!Marked(install,plan.Id))return;VerifyInstalled(install,record.OldManifest,true,CancellationToken.None);RemoveMarker(install,plan.Id);}SafeCleanup(install,work,plan.Id);}catch{}}
  internal static bool StartRecoveryIfNeeded(string install){
   if(Busy()){ShowError("Обновление ChatVoice уже выполняется. Дождитесь перезапуска.");return true;}
   if(!File.Exists(MarkerPath(install)))return false;
   var id=MarkerId(install);var work=Work(install,id);var plan=ReadPlan(install,work);
-  if(plan.Phase=="Committed"){VerifyTree(install,plan.NewManifest,true,CancellationToken.None);RemoveMarker(install,id);try{SafeCleanup(install,work,id);}catch{}return false;}
+  if(plan.Phase=="Committed"){VerifyInstalled(install,plan.NewManifest,true,CancellationToken.None);RemoveMarker(install,id);try{SafeCleanup(install,work,id);}catch{}return false;}
   using(var parent=Process.GetCurrentProcess()){plan.ParentPid=parent.Id;plan.ParentStart=parent.StartTime.ToUniversalTime().Ticks;}StorePlan(work,plan);HandOff(install,plan,true);return true;
  }
  }

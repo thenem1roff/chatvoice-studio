@@ -25,7 +25,7 @@ namespace ChatVoice {
     }return mem.ToArray();
    }
   }
-  static string Tag="v1.0.0-rc.13";static string AssetName=ReleaseUpdater.AssetName(ReleaseVersion.Parse(Tag));
+  static string Tag="v1.0.0-rc.14";static string AssetName=ReleaseUpdater.AssetName(ReleaseVersion.Parse(Tag));
   static string Record(string tag,byte[] content,bool draft=false,bool pre=true,string hash=null,string url=null,long? size=null,bool duplicate=false){
    string name=ReleaseUpdater.AssetName(ReleaseVersion.Parse(tag));string expected=ReleaseUpdater.ReleasePage+"/download/"+tag+"/"+name;
    var asset=new{state="uploaded",name=name,browser_download_url=url??expected,digest="sha256:"+(hash??Hash(content)),size=size??content.Length};
@@ -44,7 +44,7 @@ namespace ChatVoice {
    string root=Path.Combine(Path.GetTempPath(),"ChatVoice-UpdateQA-"+Guid.NewGuid().ToString("N"));Paths.Root=root;Directory.CreateDirectory(root);
    try{
     byte[] bundle=Zip();
-    OK("strict semver, rc13 after rc12, final after rc",ReleaseVersion.Parse("v1.0.0-rc.14").CompareTo(ReleaseVersion.Parse("v1.0.0-rc.13"))>0&&ReleaseVersion.Parse("v1.0.0").CompareTo(Current)>0&&ReleaseVersion.Parse("v1.0.1").CompareTo(Current)>0);
+    OK("strict semver, rc14 after rc13, final after rc",ReleaseVersion.Parse("v1.0.0-rc.14").CompareTo(ReleaseVersion.Parse("v1.0.0-rc.13"))>0&&ReleaseVersion.Parse("v1.0.0").CompareTo(Current)>0&&ReleaseVersion.Parse("v1.0.1").CompareTo(Current)>0);
     OK("malformed tags rejected",new[]{"v1.00.0","v1.0.0-rc.0","v1.0.0+build","v1.0.0/../x","v9999999.1.1","v1.0.0\n"}.All(x=>ReleaseVersion.Parse(x)==null));
     var chosen=ReleaseUpdater.Select(List(Record("v1.0.0-rc.13",bundle),Record("v1.0.0-rc.14",bundle),Record("v1.0.0-rc.15",bundle,true)),Current);
     OK("latest numeric RC, draft ignored",chosen.Version.Tag=="v1.0.0-rc.14");

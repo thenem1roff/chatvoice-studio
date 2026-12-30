@@ -10,7 +10,7 @@ $profile=Join-Path $root 'profile'
 $updates=Join-Path $profile 'updates'
 New-Item -ItemType Directory -Force $updates | Out-Null
 $oldZip=Join-Path $root 'old.zip'
-$newZip=Join-Path $updates 'ChatVoice-Studio-v1.0.0-rc.13-Windows-x64.zip'
+$newZip=Join-Path $updates 'ChatVoice-Studio-v1.0.0-rc.14-Windows-x64.zip'
 $oldExe=Join-Path $base 'QA-old.exe';$nextExe=Join-Path $base 'QA-new.exe'
 if($Scenario -eq 'wrong-version'){$nextExe=$oldExe}
 if($Scenario -eq 'bad-exe'){$nextExe=Join-Path $root 'invalid-exe.txt';[IO.File]::WriteAllText($nextExe,'synthetic invalid executable')}
@@ -20,6 +20,9 @@ if($LASTEXITCODE){throw 'old package failed'}
 if($LASTEXITCODE){throw 'new package failed'}
 & (Join-Path $base 'InstallerQA.exe') --extract $oldZip $install
 if($LASTEXITCODE){throw 'extract fixture failed'}
+$loose=Join-Path $install 'voices\qa-private.cvqvoice'
+[IO.File]::WriteAllText($loose,'synthetic private fixture; no real user data')
+$looseHash=(Get-FileHash -LiteralPath $loose).Hash
 $oldSha=(Get-FileHash (Join-Path $install 'ChatVoiceStudio.exe')).Hash
 $oldManifest=(Get-FileHash (Join-Path $install 'SHA256SUMS.txt')).Hash
 [IO.File]::WriteAllText((Join-Path $profile 'settings.json'),'{"Version":1,"Provider":"Windows","Enabled":false,"Intake":false,"AutoConnect":false,"WizardDone":true,"TrayOnClose":false,"DailyLimit":0,"MonthlyLimit":0}')
@@ -36,6 +39,7 @@ if($Scenario -eq 'recovery'){
 if($LASTEXITCODE){throw "process QA failed, fixture: $root"}
 $expected=if($Scenario -eq 'success'){(Get-FileHash $nextExe).Hash}else{$oldSha}
 if((Get-FileHash (Join-Path $install 'ChatVoiceStudio.exe')).Hash -ne $expected){throw 'EXE digest mismatch'}
+if((Get-FileHash -LiteralPath $loose).Hash -ne $looseHash){throw 'Private voice changed'}
 if(Test-Path (Join-Path $install '.chatvoice-update.pending')){throw 'pending marker remains'}
 if((Get-FileHash (Join-Path $profile 'vault.dat')).Hash -ne $vault -or (Get-FileHash (Join-Path $profile 'usage.json')).Hash -ne $ledger){throw 'fixture secrets or ledger changed'}
 $c=Get-Content (Join-Path $profile 'settings.json') -Raw | ConvertFrom-Json

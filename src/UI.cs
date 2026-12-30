@@ -31,7 +31,7 @@ public partial class MainWin:Form{
  [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
  [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
  readonly Config c;readonly Engine eng;readonly Twitch tw;readonly Action persist;readonly ListBox nav=new ListBox();readonly Panel area=new Surface();readonly Label head=new Label(),sub=new Label();readonly NotifyIcon tray=new NotifyIcon();readonly Timer tick=new Timer();readonly Dictionary<int,string> hot=new Dictionary<int,string>();
- Label dash,net,queue,notice,neuralStatus,qwenStatus,qwenProgress;CancellationTokenSource qwenOperation;volatile string qwenNote="";Panel page;FlowLayoutPanel flow;bool exit,startTray,updateHandOff;internal bool DeferStartupConnect;int wizard=-1;Task conn;CancellationTokenSource connection,auth,updateCancellation;UpdateRelease availableUpdate;string updateText="Проверка выполняется только по вашему запросу.";Label updateLabel;
+ Label dash,net,queue,notice,neuralStatus,qwenStatus,qwenProgress;CancellationTokenSource qwenOperation;volatile string qwenNote="";Panel page;FlowLayoutPanel flow;bool exit,startTray,updateHandOff;internal bool DeferStartupConnect;int wizard=-1;Task conn;CancellationTokenSource connection,auth,updateCancellation;UpdateRelease availableUpdate,verifiedDownload;string updateText="Проверка выполняется только по вашему запросу.";Label updateLabel;
  static readonly string[] pageHints={"Подключение, голос и управление эфиром","Авторизация и подключение к вашему каналу","Выберите модель, затем голос. Настройки сохраняются сразу.","Кого и как озвучивать","Обработка сообщений до озвучки","Что читается сейчас и что будет дальше","Сочетания работают даже вне окна","Куда направлять звук приложения","Озвучка наград и событий канала","Свои голоса, произношение и исключения","Лимиты и учёт платных запросов","Состояние приложения и локальные настройки","Проверка новых версий вручную"};
  static string[] pages={"Главная","Twitch","Голоса","Правила чата","Фильтры","Очередь","Горячие клавиши","Звук и OBS","Баллы и события","Переопределения","Расходы","Диагностика","Обновления"};
  public MainWin(Config cfg,Engine e,bool trayStart,Action save){c=cfg;eng=e;persist=save;startTray=trayStart;tw=new Twitch(x=>eng.LastNet=x,m=>eng.Enqueue(m));
@@ -121,34 +121,44 @@ public partial class MainWin:Form{
  static string Pick(string title,string[] values){using(var f=new Form{Text=title,Size=new Size(550,360),StartPosition=FormStartPosition.CenterParent}){var lb=new ListBox{Dock=DockStyle.Fill};lb.Items.AddRange(values);if(values.Length>0)lb.SelectedIndex=0;var ok=new Button{Text="Выбрать",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK};f.Controls.Add(lb);f.Controls.Add(ok);f.AcceptButton=ok;return f.ShowDialog()==DialogResult.OK?(string)lb.SelectedItem:null;}}
  void Budget(){L("Ограничения SpeechKit",true);L("Встроенный лимит защищает от запросов этого приложения, но не заменяет квоту провайдера. Единицы ≠ рубли. Резервный платный запрос учитывается отдельно. Дни и месяцы отсчитываются по UTC.");Num("Дневной лимит единиц, 0 = не тратить",c.DailyLimit,0,10000000,x=>c.DailyLimit=x);Num("Месячный лимит единиц, 0 = не тратить",c.MonthlyLimit,0,100000000,x=>c.MonthlyLimit=x);var d=DateTime.UtcNow;L("За сеанс: "+eng.Budget.Session+"\nЗа день: "+eng.Budget.Total("d",d)+"\nЗа месяц: "+eng.Budget.Total("m",d));string month="m"+d.ToString("yyyyMM",System.Globalization.CultureInfo.InvariantCulture);Num("Yandex: цена за 1 млн символов (ваш тариф)",c.YandexRate,0,10000000,x=>c.YandexRate=x);Entry("Валюта введённых тарифов",c.Currency,x=>c.Currency=Filter.Clip(x,8));long ya=eng.Budget.Value("Yandex-"+month);L("За месяц Yandex: "+ya+" ед. / "+eng.Budget.Value("Yandex-req-"+month)+" запросов. За сеанс запросов: "+eng.Budget.SessionRequests);L(c.YandexRate==0?"Стоимость не задана: введите свои цены.":"Оценка по введённым ставкам: "+((ya*c.YandexRate)/1000000.0).ToString("0.00")+" "+c.Currency+"; без налогов и бесплатных квот.");if((c.DailyLimit>0&&eng.Budget.Total("d",d)>=c.DailyLimit*.8)||(c.MonthlyLimit>0&&eng.Budget.Total("m",d)>=c.MonthlyLimit*.8))L("Внимание: израсходовано 80% лимита или больше.");L("Кеш в памяти",true);Ch("Кеш повторов фраз (облако + Supertonic) только в оперативной памяти",c.Cache,x=>{c.Cache=x;if(!x)MemoryAudio.Clear();});Num("Лимит кеша, МиБ",c.CacheMiB,1,64,x=>{c.CacheMiB=x;MemoryAudio.Clear();});Num("Срок кеша, минут",c.CacheMin,1,120,x=>{c.CacheMin=x;MemoryAudio.Clear();});Btn(Row(),"Очистить кеш",()=>MemoryAudio.Clear());if(eng.Budget.Broken)L("Журнал расходов повреждён. Платные запросы заблокированы.");}
  void Diag(){using(var pr=Process.GetCurrentProcess()){L("ChatVoice Studio "+ReleaseUpdater.CurrentTag+" · Local · "+eng.LastNet+"\nСинтезатор: "+c.Provider+" · выход: "+(string.IsNullOrEmpty(c.Device)?"системный":c.Device)+"\nОзвучено: "+eng.Played+" · ошибки: "+eng.Failures+" · очередь: "+eng.Queue.Count+" · последняя операция: "+eng.LastState+"\nСреднее время до первого буфера: "+(eng.FirstCount>0?(eng.SumLatency/eng.FirstCount).ToString()+" мс":"нет образцов")+"; последнее ожидание в очереди "+eng.LastQueueWait+" мс; последняя фраза "+eng.LastDuration+" мс\nRAM процесса: "+(pr.WorkingSet64/1048576)+" МиБ · потоков: "+pr.Threads.Count+" · зарезервировано сегодня: "+eng.Budget.Total("d",DateTime.UtcNow));}L("Приложение",true);L("Локальная диагностика не содержит токенов, текстов чата и аудиозаписей. Настройки предназначены для личного ПК и сохраняются в LocalAppData.");Ch("Тёмное оформление",c.Dark,x=>{c.Dark=x;UI(DrawPage);});Ch("Закрытие окна сворачивает приложение в трей",c.TrayOnClose,x=>c.TrayOnClose=x);Ch("Автозапуск с Windows",Sys.Auto(),x=>Sys.Autostart(x));L("Настройки и отчёт",true);var row=Row();Btn(row,"Экспорт настроек",()=>{using(var f=new SaveFileDialog{FileName="ChatVoice-settings.json",Filter="Настройки JSON|*.json"})if(f.ShowDialog()==DialogResult.OK)File.WriteAllText(f.FileName,J.WriteProfile(c),new UTF8Encoding(false));});Btn(row,"Импорт настроек",Import);Btn(row,"Сброс настроек",()=>{if(MessageBox.Show(this,"Вернуть настройки по умолчанию? Токены и журнал расходов останутся; звук и подключение остановятся.","Сброс",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;var def=new Config();Disconnect();eng.Stop(true);foreach(var prop in typeof(Config).GetProperties())if(prop.CanWrite)prop.SetValue(c,prop.GetValue(def,null),null);Save();MemoryAudio.Clear();SetupKeys();Open(0);});Btn(Row(),"Сохранить диагностику",()=>{using(var f=new SaveFileDialog{FileName="ChatVoice-diagnostics.txt",Filter="Текст|*.txt"})if(f.ShowDialog()==DialogResult.OK)File.WriteAllText(f.FileName,"ChatVoice Studio "+ReleaseUpdater.CurrentTag+" · Local\nOS "+Environment.OSVersion.Version+"\nProvider "+c.Provider+"\nqueue "+eng.Queue.Count+"\naccepted "+eng.Queue.Accepted+" dropped "+eng.Queue.Dropped+"\nplayed "+eng.Played+"\nTTFA-to-device-ms "+eng.FirstMs+"\nNo keys, chat text, usernames or device IDs included.",Encoding.UTF8);});notice=L("");}
- void UpdatesPage(){L("Установлена версия "+ReleaseUpdater.CurrentTag,true);L("Официальный источник: github.com/"+ReleaseUpdater.Repository+". Проверка и скачивание только по кнопкам. Не передаются ваши настройки, токены или данные Twitch.");
-  updateLabel=L(updateText,true);var row=Row();
-  if(updateCancellation==null){
-   Accent(Btn(row,"Проверить обновления",()=>UpdateOperation(false)));
-   if(availableUpdate!=null){Btn(row,"Скачать проверяемый ZIP",()=>UpdateOperation(true));if(availableUpdate.Immutable&&Installer.Candidate()){L("Обновить до "+availableUpdate.Version.Tag+" из GitHub / thenem1roff/chatvoice-studio. Независимой цифровой подписи нет. SHA-256 и неизменяемый релиз подтверждают соответствие файлам GitHub.");Btn(Row(),"Обновить и перезапустить",AutoUpdate);}else L("Для автоматической замены нужен неизменяемый релиз и отдельная папка полного ZIP. Доступна ручная установка.");}
-  }else if(!updateHandOff)Btn(row,"Отменить",()=>{updateCancellation.Cancel();updateText="Отмена…";if(updateLabel!=null&&!updateLabel.IsDisposed)updateLabel.Text=updateText;});
-  Btn(row,"Открыть GitHub Releases",()=>Process.Start(new ProcessStartInfo(ReleaseUpdater.ReleasePage){UseShellExecute=true}));
-  if(Directory.Exists(ReleaseUpdater.DownloadFolder))Btn(Row(),"Папка загрузок",()=>Process.Start(new ProcessStartInfo(ReleaseUpdater.DownloadFolder){UseShellExecute=true}));
-  L("Целостность: SHA-256 и размер из GitHub, проверка ZIP и внутреннего списка файлов. Это не независимая подпись издателя. Автоматическая замена выполняется только по отдельной кнопке и только для проверенной выделенной папки.");
-  L("Установка: убедитесь в доверии к релизу, полностью закройте ChatVoice через трей, распакуйте весь ZIP в НОВУЮ папку, запустите EXE оттуда сами. Не отключайте защиту Windows. Настройки, токены DPAPI и расходы остаются в LocalAppData; старая папка остаётся для отката.");
+ void UpdatesPage(){L("Установлена версия "+ReleaseUpdater.CurrentTag,true);updateLabel=L(updateText,true);
+  if(updateCancellation!=null){if(!updateHandOff)Btn(Row(),"Отменить",()=>{updateCancellation.Cancel();updateText="Отмена…";if(updateLabel!=null&&!updateLabel.IsDisposed)updateLabel.Text=updateText;});return;}
+  if(availableUpdate!=null){
+   bool verified=verifiedDownload==availableUpdate;
+   string issue=!availableUpdate.Immutable?"Издатель не зафиксировал файлы этого релиза на GitHub.":Installer.CandidateIssue(Installer.CurrentInstall);
+   if(verified&&issue.Length==0){Accent(Btn(Row(),"Закрыть и обновить",AutoUpdate));L("Программа сама перезапустится. Повторно скачивать ZIP не нужно.");}
+   if(!verified){bool cached=File.Exists(Path.Combine(ReleaseUpdater.DownloadFolder,availableUpdate.Name));Accent(Btn(Row(),cached?"Проверить скачанный ZIP":"Скачать обновление",()=>UpdateOperation(true)));L("Сначала проверим архив. Программа не закроется без вашего нажатия.");}
+   if(issue.Length!=0){L("Установка вручную: "+issue);L("Распакуйте весь ZIP в новую пустую папку и запустите ChatVoiceStudio.exe оттуда. Не удаляйте прежнюю папку с личными файлами.");}
+  }
+  var row=Row();var check=Btn(row,"Проверить обновления",()=>UpdateOperation(false));if(availableUpdate==null)Accent(check);
+  if(Directory.Exists(ReleaseUpdater.DownloadFolder))Btn(row,"Папка загрузок",()=>Process.Start(new ProcessStartInfo(ReleaseUpdater.DownloadFolder){UseShellExecute=true}));
+  Btn(Row(),"Открыть GitHub Releases",()=>Process.Start(new ProcessStartInfo(ReleaseUpdater.ReleasePage){UseShellExecute=true}));
+  L("Источник: github.com/"+ReleaseUpdater.Repository+". Проверяем размер, SHA-256 и состав ZIP. Независимой цифровой подписи издателя нет.");
  }
  #if QA
- internal void InstallerTest(){availableUpdate=Installer.QaRelease(Path.Combine(ReleaseUpdater.DownloadFolder,"ChatVoice-Studio-v1.0.0-rc.13-Windows-x64.zip"));Open(12);var button=flow.Controls.OfType<FlowLayoutPanel>().SelectMany(r=>r.Controls.OfType<Button>()).Single(b=>b.Text=="Обновить и перезапустить");Snapshot(Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_ROOT"),"ChatVoice-update-button.png");Installer.QaReport("CLICK_AUTO_UPDATE");button.PerformClick();}
+ internal async void InstallerTest(){try{
+  availableUpdate=Installer.QaRelease(Path.Combine(ReleaseUpdater.DownloadFolder,"ChatVoice-Studio-v1.0.0-rc.14-Windows-x64.zip"));Open(12);
+  Func<string,Button> button=text=>flow.Controls.OfType<FlowLayoutPanel>().SelectMany(r=>r.Controls.OfType<Button>()).Single(b=>b.Text==text);
+  button("Проверить скачанный ZIP").PerformClick();for(int i=0;i<600&&updateCancellation!=null;i++)await Task.Delay(50);
+  if(verifiedDownload!=availableUpdate||updateCancellation!=null)throw new IOException("Cached update did not become ready.");
+  Installer.QaReport("CACHED_ZIP_VERIFIED_IN_UI");Snapshot(Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_ROOT"),"ChatVoice-update-button.png");Installer.QaReport("CLICK_AUTO_UPDATE");button("Закрыть и обновить").PerformClick();
+ }catch(Exception e){Installer.QaReport("APP_ERROR "+e.GetType().Name+" "+e.Message);ExitForUpdate();}}
+
  #endif
  async void AutoUpdate(){
-  if(updateCancellation!=null||availableUpdate==null||!availableUpdate.Immutable||!Installer.Candidate())return;
-  var selected=availableUpdate;var cancel=updateCancellation=new CancellationTokenSource();InstallPlan plan=null;bool handed=false,downloading=true;
+  if(updateCancellation!=null||availableUpdate==null||verifiedDownload!=availableUpdate||!availableUpdate.Immutable)return;if(!Installer.Candidate()){updateText=Installer.CandidateIssue(Installer.CurrentInstall);UpdateRefresh();return;}
+  var selected=availableUpdate;var cancel=updateCancellation=new CancellationTokenSource();InstallPlan plan=null;bool handed=false;
   updateText="Проверка папки приложения…";UpdateRefresh();
-  var progress=new Progress<int>(p=>{if(updateCancellation!=cancel||cancel.IsCancellationRequested||!downloading)return;updateText=p==100?"Проверка ZIP и файлов…":"Загрузка: "+p+"%";if(updateLabel!=null&&!updateLabel.IsDisposed)updateLabel.Text=updateText;});IProgress<int> signal=progress;
+
   try{
    string install=Installer.CurrentInstall;await Task.Run(()=>Installer.PreflightExisting(install,cancel.Token));
-   string zip=Path.Combine(ReleaseUpdater.DownloadFolder,selected.Name);if(!File.Exists(zip)){using(var client=new ReleaseUpdater())zip=await Task.Run(()=>client.Download(selected,cancel.Token,signal.Report));}
-   downloading=false;updateText="Проверка файлов, подготовка новой версии и резервной копии…";UpdateRefresh();
+   string zip=Path.Combine(ReleaseUpdater.DownloadFolder,selected.Name);if(!File.Exists(zip)){verifiedDownload=null;throw new UpdateFailure("Скачанный ZIP больше не найден. Скачайте его снова.");}
+   updateText="Проверка файлов, подготовка новой версии и резервной копии…";UpdateRefresh();
    plan=await Task.Run(()=>Installer.Prepare(selected,zip,install,cancel.Token));cancel.Token.ThrowIfCancellationRequested();
    updateHandOff=true;updateText="Проверка готовности замены. После этого приложение закроется и запустится заново…";UpdateRefresh();
    await Task.Run(()=>Installer.HandOff(install,plan,false));handed=true;ExitForUpdate();
   }catch(OperationCanceledException){updateText="Отменено. Установленная программа не изменена.";}
-   catch(UpdateFailure e){updateText=e.Message;}
+   catch(UpdateFailure e){verifiedDownload=null;updateText=e.Message;}
    catch(Exception){updateText="Не удалось безопасно подготовить обновление. Программа не заменена; доступна ручная установка.";}
   finally{if(!handed&&plan!=null)Installer.CleanupAborted(Installer.CurrentInstall,plan);updateHandOff=false;updateCancellation=null;cancel.Dispose();if(!handed){UpdateRefresh();
 #if QA
@@ -161,15 +171,17 @@ public partial class MainWin:Form{
  async void UpdateOperation(bool download){
   if(updateCancellation!=null||download&&availableUpdate==null)return;
   var selected=availableUpdate;
-  if(download&&MessageBox.Show(this,"Скачать "+selected.Version.Tag+" ("+(selected.Size/1048576)+" МиБ)? Архив будет проверен, но НЕ запущен или установлен. Независимой подписи издателя нет.","Обновление ChatVoice",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+
   var cancel=updateCancellation=new CancellationTokenSource();
-  if(!download)availableUpdate=null;
+  if(!download){availableUpdate=null;verifiedDownload=null;}
   updateText=download?"Загрузка…":"Проверка GitHub…";UpdateRefresh();
   var progress=new Progress<int>(p=>{if(updateCancellation!=cancel||cancel.IsCancellationRequested)return;updateText=p==100?"Проверка ZIP и файлов…":"Загрузка: "+p+"%";if(updateLabel!=null&&!updateLabel.IsDisposed)updateLabel.Text=updateText;});IProgress<int> signal=progress;
   try{
    using(var client=new ReleaseUpdater()){
-    if(download){await Task.Run(()=>client.Download(selected,cancel.Token,signal.Report));updateText="ZIP сохранён и проверен: "+selected.Name+". Откройте папку загрузок. Это не подпись издателя; установка только вручную.";}
-    else {availableUpdate=await Task.Run(()=>client.Check(cancel.Token));updateText=availableUpdate==null?"Более новой совместимой версии нет.":"Доступна "+availableUpdate.Version.Tag+" ("+(availableUpdate.Size/1048576)+" МиБ). "+(availableUpdate.Immutable?"GitHub помечает релиз неизменяемым. ":"")+"Выберите вариант установки.";}
+     if(download){if(File.Exists(Path.Combine(ReleaseUpdater.DownloadFolder,selected.Name)))await Task.Run(()=>ReleaseUpdater.VerifySaved(selected,cancel.Token));else await Task.Run(()=>client.Download(selected,cancel.Token,signal.Report));verifiedDownload=selected;updateText="Готово: обновление "+selected.Version.Tag+" скачано и проверено.";}
+     else {availableUpdate=await Task.Run(()=>client.Check(cancel.Token));if(availableUpdate==null)updateText="Более новой совместимой версии нет.";
+      else{var newer=availableUpdate;updateText="Доступно обновление "+newer.Version.Tag+" ("+(newer.Size/1048576)+" МиБ).";if(File.Exists(Path.Combine(ReleaseUpdater.DownloadFolder,newer.Name))){updateText="Проверка уже скачанного ZIP…";UpdateRefresh();await Task.Run(()=>ReleaseUpdater.VerifySaved(newer,cancel.Token));verifiedDownload=newer;updateText="Готово: обновление "+newer.Version.Tag+" уже скачано и проверено.";}}}
+
    }
   }catch(OperationCanceledException){updateText="Отменено. Установленная программа не изменена.";}
    catch(UpdateFailure ex){updateText=ex.Message;}
