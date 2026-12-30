@@ -83,7 +83,11 @@ namespace ChatVoice {
    if(!consent)throw Bad("локальное разрешение не подтверждено.");byte[] data=CanonicalWav(ReadFile(path,MaxData));var info=new QwenProfileInfo{Id=Guid.NewGuid().ToString("N"),Name=(name??"").Trim(),Format=WavFormat,ModelRevision=QwenPack.ModelRevision,Language=language,RefText=(text??"").Trim(),Source="Приватный PCM WAV пользователя",Attribution="Указано пользователем",Consent=true,LocalUseOnly=true,Synthetic=true,Sha256=QwenPack.Sha(data),Size=data.Length};ValidateInfo(info);return new QwenLocalProfile{Info=info,Data=data};
   }
   internal static QwenLocalProfile ParsePackage(string path,bool consent){
-   if(!consent)throw Bad("локальное разрешение не подтверждено.");var contents=ReadFile(path,MaxData+131072);using(var zip=new System.IO.Compression.ZipArchive(new MemoryStream(contents,false),System.IO.Compression.ZipArchiveMode.Read,false)){
+   if(!consent)throw Bad("локальное разрешение не подтверждено.");return ParsePackageBytes(ReadFile(path,MaxData+131072));
+  }
+  internal static QwenLocalProfile ParsePackageBytes(byte[] contents){
+   if(contents==null||contents.Length<1||contents.Length>MaxData+131072)throw Bad("недопустимый размер профиля.");
+   using(var zip=new System.IO.Compression.ZipArchive(new MemoryStream(contents,false),System.IO.Compression.ZipArchiveMode.Read,false)){
     if(zip.Entries.Count!=2)throw Bad("ожидается только manifest.json и voice.safetensors.");byte[] manifest=null,tensor=null;foreach(var e in zip.Entries){int attrs=e.ExternalAttributes;int unix=(attrs>>16)&0xf000;if((unix!=0&&unix!=0x8000)||(attrs&0x400)!=0)throw Bad("недопустимая запись приватного архива.");
      bool isManifest=e.FullName=="manifest.json";if(!isManifest&&e.FullName!="voice.safetensors")throw Bad("посторонний файл приватного архива.");int cap=isManifest?65536:MaxData;if(e.Length<1||e.Length>cap)throw Bad("слишком большой элемент приватного архива.");
      using(var f=e.Open()){byte[] b=new byte[(int)e.Length];int p=0,n;while(p<b.Length&&(n=f.Read(b,p,b.Length-p))>0)p+=n;if(p!=b.Length||f.ReadByte()!=-1)throw Bad("неполный элемент.");if(isManifest){if(manifest!=null)throw Bad("повторный manifest.");manifest=b;}else{if(tensor!=null)throw Bad("повторный tensor.");tensor=b;}}

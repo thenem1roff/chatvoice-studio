@@ -41,7 +41,7 @@ namespace ChatVoice {
   internal static bool QaActive{get{return QaSuffix()!="";}}
   internal static void QaProfile(){if(QaActive)Paths.Root=Path.Combine(Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_ROOT"),"profile");}
   internal static void QaReport(string value){if(QaActive)File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("CHATVOICE_INSTALLER_QA_ROOT"),"result.txt"),value+Environment.NewLine);}
-  internal static UpdateRelease QaRelease(string path){var ver=ReleaseVersion.Parse("v1.0.0-rc.14");string name=ReleaseUpdater.AssetName(ver);return new UpdateRelease(ver,name,FileHash(path,CancellationToken.None),ReleaseUpdater.ReleasePage+"/download/"+ver.Tag+"/"+name,new FileInfo(path).Length,true);}
+  internal static UpdateRelease QaRelease(string path){var ver=ReleaseVersion.Parse("v1.0.0-rc.15");string name=ReleaseUpdater.AssetName(ver);return new UpdateRelease(ver,name,FileHash(path,CancellationToken.None),ReleaseUpdater.ReleasePage+"/download/"+ver.Tag+"/"+name,new FileInfo(path).Length,true);}
   internal static Action<string> QaAfterSwap;
 #endif
   static int BootTimeout(){

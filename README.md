@@ -19,7 +19,7 @@
 
 Дополнительный локальный движок на совместимой NVIDIA GPU. Выберите Q4 для производительности или Q8, установите проверенный GPU-комплект и импортируйте собственный разрешённый голос. Синтез работает в изолированном процессе без сети. Перед эфиром выполните подготовку, чтобы не ждать холодной загрузки. [Настройка](docs/SETUP.md). Физический тест проведён на RTX 5070 без игры и OBS; RTX 3070/4060 Ti включены в сборку, но реальная скорость на них пока не измерена.
 
-**Скачать голоса:** [TohsakaRinMK v1](https://raw.githubusercontent.com/thenem1roff/chatvoice-studio/b411904a181cdf4f87fdafac4ef235ca59c98ae2/voice-profiles/qwen/TohsakaRinMK%20v1.cvqvoice) · [TohsakaRinMK v2](https://raw.githubusercontent.com/thenem1roff/chatvoice-studio/b411904a181cdf4f87fdafac4ef235ca59c98ae2/voice-profiles/qwen/TohsakaRinMK%20v2.cvqvoice). В RC13 откройте **Голоса → Qwen3 → Импортировать голос** и выберите скачанный файл. Это синтетические голоса для локального использования.
+**Скачать голоса:** [TohsakaRinMK v1](https://raw.githubusercontent.com/thenem1roff/chatvoice-studio/b411904a181cdf4f87fdafac4ef235ca59c98ae2/voice-profiles/qwen/TohsakaRinMK%20v1.cvqvoice) · [TohsakaRinMK v2](https://raw.githubusercontent.com/thenem1roff/chatvoice-studio/b411904a181cdf4f87fdafac4ef235ca59c98ae2/voice-profiles/qwen/TohsakaRinMK%20v2.cvqvoice). В RC14 выберите **Голоса → Qwen3 → Голоса с GitHub → Скачать и выбрать**. В RC13 откройте **Голоса → Qwen3 → Импортировать голос** и выберите скачанный файл. Это синтетические голоса для локального использования.
 
 ## Обновление
 

@@ -67,7 +67,7 @@ public partial class MainWin {
      if(ActiveModel()!=modelNames[i]||modelPick.SelectedItem.ToString()!=modelNames[i]||eng.C.Provider!=c.Provider||saved.Provider!=c.Provider||saved.QwenQuant!=c.QwenQuant||!modelPick.Focused)throw new Exception("model picker "+i);
      var fields=flow.Controls.OfType<ComboBox>().ToArray();if(fields.Length<2||fields[0]!=modelPick||fields[1].AccessibleName!="Голос"||fields[1].Top<modelPick.Bottom)throw new Exception("voice picker order");
      if(VoiceButtons().Count(x=>x.Text=="Послушать фразу")!=1||VoiceButtons().Any(x=>x.Text=="Разгрузить GPU")||qwenOperation!=null||QwenTts.GpuName!="")throw new Exception("implicit setup or duplicate voice action");
-     if(c.Provider=="Qwen3 GPU"&&!VoiceButtons().Any(x=>x.Text=="Импортировать голос"))throw new Exception("missing import");
+     if(c.Provider=="Qwen3 GPU"&&(!VoiceButtons().Any(x=>x.Text=="Импортировать голос")||!VoiceButtons().Any(x=>x.Text=="Голоса с GitHub")))throw new Exception("missing import");
      if(c.Provider!="Qwen3 GPU"&&VoiceButtons().Any(x=>x.Text.Contains("GPU")||x.Text=="Импортировать голос"))throw new Exception("foreign actions");
      if(i==4){extraToggle.PerformClick();if(VoiceButtons().Count(x=>x.Text.Contains("ключ"))!=1||VoiceButtons().Any(x=>x.Text=="Удалить ключ"))throw new Exception("duplicate/missing-key actions");extraToggle.PerformClick();}
      if(i==2){using(var pending=new CancellationTokenSource()){qwenOperation=pending;try{DrawPage();PickModel(modelNames[0]);if(modelPick.Enabled||flow.Controls.OfType<ComboBox>().ElementAt(1).Enabled||pending.IsCancellationRequested||!VoiceButtons().Any(b=>b.Text=="Отменить операцию"&&b.Enabled))throw new Exception("in-flight operation disturbed");}finally{qwenOperation=null;DrawPage();}}}
@@ -94,20 +94,38 @@ public partial class MainWin {
   neuralStatus=L("");L("Условия в папке licenses. Укажите на стриме, что чат озвучивает синтетический голос.");
  }
  void QwenPage(){
-  var profiles=QwenProfiles.List();var names=new Dictionary<string,string>{{"Не выбран",""}};foreach(var v in profiles)names[v.Name+" · "+v.Id.Substring(0,8)]=v.Id;
+  var profiles=QwenProfiles.List();var names=new Dictionary<string,string>{{"Не выбран",""}};foreach(var v in profiles.OrderByDescending(x=>x.Id==QwenVoiceCatalog.LocalId(x.Name))){
+   string label=v.Id==QwenVoiceCatalog.LocalId(v.Name)?v.Name:v.Name+" · "+v.Id.Substring(0,8);while(names.ContainsKey(label))label+=" · "+v.Id.Substring(0,8);names[label]=v.Id;
+  }
   string chosen=names.FirstOrDefault(x=>x.Value==c.QwenProfileId).Key??"Не выбран";if(chosen=="Не выбран"&&!string.IsNullOrEmpty(c.QwenProfileId)){chosen="Недоступен · "+c.QwenProfileId.Substring(0,8);names[chosen]=c.QwenProfileId;}
   var qvoice=Select("Голос",names.Keys,chosen,x=>{if(qwenOperation!=null)return;eng.Skip();c.QwenProfileId=names[x];RedrawVoice("Голос");});qvoice.Enabled=qwenOperation==null;
   bool installed=QwenPack.LooksInstalled(c),hasVoice=profiles.Any(v=>v.Id==c.QwenProfileId);
   previewReady=installed&&hasVoice&&qwenOperation==null;
-  L((installed?"Комплект найден; целостность проверяется перед запуском.":"Нужна установка или проверка, недостающие файлы до "+(QwenPack.DownloadBytesFor(c)/1000000000.0).ToString("0.00",CultureInfo.InvariantCulture)+" ГБ.")+(hasVoice?" Голос выбран.":" Импортируйте голос для синтеза."));
+  L((installed?"Комплект найден; целостность проверяется перед запуском.":"Нужна установка или проверка, недостающие файлы до "+(QwenPack.DownloadBytesFor(c)/1000000000.0).ToString("0.00",CultureInfo.InvariantCulture)+" ГБ.")+(hasVoice?" Голос выбран.":" Скачайте или импортируйте голос."));
   if(QwenProfiles.Problem!=null)L(QwenProfiles.Problem);
   var actions=Row();
   if(!installed)Accent(Btn(actions,"Установить / восстановить…",InstallQwen)).Enabled=qwenOperation==null;
+  Btn(actions,"Голоса с GitHub",OpenQwenCatalog).Enabled=qwenOperation==null;
   var import=Btn(actions,"Импортировать голос",ImportQwenVoice);import.Enabled=qwenOperation==null;if(installed&&!hasVoice)Accent(import);
   if(installed&&hasVoice)Btn(actions,"Подготовить GPU (без звука)",PrepareQwen).Enabled=qwenOperation==null;
   if(qwenOperation!=null)L("Смена модели и голоса доступна после завершения или отмены операции.");
   if(qwenOperation!=null)Btn(actions,"Отменить операцию",()=>{if(qwenOperation!=null)qwenOperation.Cancel();});
   qwenProgress=L(qwenNote);qwenProgress.Visible=qwenNote!="";
+ }
+ void OpenQwenCatalog(){
+  StartQwenOperation("Загрузка каталога голосов",async ct=>{
+   using(var client=new VoiceCatalogClient()){
+    var entries=await QwenVoiceCatalog.Fetch(client,ct);ct.ThrowIfCancellationRequested();
+    if(entries.Length==0){qwenNote="В каталоге пока нет голосов.";return;}
+    if(nav.SelectedIndex!=2||IsDisposed||Disposing)return;
+    string name=Pick("Синтетические голоса Qwen",entries.Select(e=>e.Name).ToArray(),"Скачать и выбрать",this);
+    if(name==null){qwenNote="";return;}
+    var selected=entries.Single(e=>e.Name==name);qwenNote="Загрузка: "+name;
+    string id=await QwenVoiceCatalog.Install(client,selected,ct);ct.ThrowIfCancellationRequested();
+    if(IsDisposed||Disposing)return;
+    eng.Skip();c.QwenProfileId=id;QwenTts.RequestUnload();Save();qwenNote="Выбран голос: "+name;
+   }
+  });
  }
  void PrepareQwen(){var snapshot=J.ReadProfile<Config>(J.WriteProfile(c));StartQwenOperation("Подготовка голоса",ct=>QwenTts.Prepare(snapshot,ct));}
  void InstallQwen(){

@@ -75,7 +75,7 @@ namespace ChatVoice {
   public VoiceCatalogClient():this(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false,Credentials=null,AutomaticDecompression=DecompressionMethods.None}){}
   internal VoiceCatalogClient(HttpMessageHandler handler){http=new HttpClient(handler){Timeout=Timeout.InfiniteTimeSpan};}
   public void Dispose(){http.Dispose();}
-  async Task<byte[]> Download(Uri uri,int cap,bool exact,CancellationToken ct){
+  internal async Task<byte[]> Download(Uri uri,int cap,bool exact,CancellationToken ct){
    if(uri==null||uri.Scheme!="https"||!uri.IsDefaultPort||uri.Host!="raw.githubusercontent.com"||uri.UserInfo!=""||uri.Query!=""||uri.Fragment!=""||!uri.AbsoluteUri.StartsWith(VoiceCatalog.RawRoot,StringComparison.Ordinal))throw new InvalidDataException("Голоса: недопустимый адрес.");
    using(var timer=CancellationTokenSource.CreateLinkedTokenSource(ct)){timer.CancelAfter(TimeSpan.FromSeconds(60));var token=timer.Token;
     try{using(var req=new HttpRequestMessage(HttpMethod.Get,uri)){
