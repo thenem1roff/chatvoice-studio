@@ -1,0 +1,19 @@
+{
+  "Schema": 1,
+  "Format": "qwen3-icl-safetensors-v1",
+  "ModelRevision": "5d83992436eae1d760afd27aff78a71d676296fc",
+  "Voices": [
+    {
+      "Name": "TohsakaRinMK v1",
+      "Commit": "b411904a181cdf4f87fdafac4ef235ca59c98ae2",
+      "Size": 6449,
+      "Sha256": "4b85251ffff8afda3a809b782f1c6cd8e613e0312e1e67fae19795d7e6c2a988"
+    },
+    {
+      "Name": "TohsakaRinMK v2",
+      "Commit": "b411904a181cdf4f87fdafac4ef235ca59c98ae2",
+      "Size": 10945,
+      "Sha256": "c8c3effc6e48f1b9d5352d6324bcbfee57b718975ea925989f81ef0189697681"
+    }
+  ]
+}
