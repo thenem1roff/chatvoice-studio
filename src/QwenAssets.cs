@@ -170,7 +170,7 @@ namespace ChatVoice {
     foreach(string p in Directory.EnumerateFileSystemEntries(dir)){QwenSandbox.NoLinks(p);if(!File.Exists(p)||!allowed.Contains(d+"/"+Path.GetFileName(p)))throw Bad("неизвестный файл в "+d+".");}
    }
   }
-  public static bool LooksInstalled(Config c){try{var r=RootFor(c);RequireOwner(r);var m=ReadManifest();ExactTree(r,m,true,false);return ExpectedFiles(m,Quant(c)).All(x=>{var p=Join(r,x.Rel);return File.Exists(p)&&new FileInfo(p).Length==x.Size;});}catch{return false;}}
+  public static bool LooksInstalled(Config c){try{var r=RootFor(c);RequireOwner(r);var m=ReadManifest();ExactTree(r,m,true,false);return ExpectedFiles(m,Quant(c)).All(x=>{var p=Join(r,x.Rel);return File.Exists(p)&&new FileInfo(p).Length==x.Size&&(x.Data==null||Good(p,x.Size,x.Hash,CancellationToken.None));});}catch{return false;}}
   sealed class Lease:IDisposable{readonly List<FileStream> Files=new List<FileStream>();int armed,disposed;public void Add(FileStream f){Files.Add(f);}public void Arm(){armed=1;Interlocked.Increment(ref activeLeases);}public void Dispose(){if(Interlocked.Exchange(ref disposed,1)!=0)return;try{foreach(var f in Files)f.Dispose();}finally{Files.Clear();if(armed!=0)Interlocked.Decrement(ref activeLeases);}}}
   public static IDisposable VerifyAndPin(Config c,CancellationToken ct){
    Gate.Wait(ct);var lease=new Lease();try{var r=RootFor(c);RequireOwner(r);var m=ReadManifest();ExactTree(r,m,true,false);

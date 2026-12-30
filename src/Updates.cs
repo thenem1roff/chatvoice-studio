@@ -34,9 +34,9 @@ namespace ChatVoice {
  }
  public sealed class UpdateFailure : IOException {public UpdateFailure(string text):base(text){}}
  public sealed class ReleaseUpdater : IDisposable {
-  public const string PublishedTag="v1.0.0-rc.11";
+  public const string PublishedTag="v1.0.0-rc.12";
 #if QA_NEXT
-   public const string CurrentTag="v1.0.0-rc.12";
+   public const string CurrentTag="v1.0.0-rc.13";
 #else
    public const string CurrentTag=PublishedTag;
 #endif

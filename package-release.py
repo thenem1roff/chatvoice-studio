@@ -27,6 +27,12 @@ lock=json.loads(lock_path.read_text(encoding="utf-8"))
 baseline="--development-baseline" in sys.argv[1:]
 if not any(a["kind"]=="native-zip" for a in lock["assets"]) and not baseline:
  raise SystemExit("RC11 public package blocked: optimized attested native artifact lock not yet installed")
+# UI-only releases retain the exact publicly verified RC11 managed worker. This
+# is independent of the old compiler's non-deterministic timestamp/MVID.
+worker_pin="4404a3f6ca78c178d9da741dfe58a74424dbc7da81d0d2cf56e2f2fb81fa81ed"
+for path,expected in {"assets/qwen-worker-rc11.exe":worker_pin,"dist/QwenWorker.exe":worker_pin,
+                     "src/QwenNativeAbi.cs":"c95f8631569aaf0f55e896e0ce6af76a993ec6b19a7db6340e6e68a2f2dd2849","src/QwenNativeWorker.cs":"98bcfad177b6135497c1e7db8b591dbdc3c9cb09d1607c1f9a19b2fd82363700"}.items():
+ if sha(root/path)!=expected: raise SystemExit("Pinned worker source/artifact mismatch: "+path)
 # Inspect embedded resources via reflection-only metadata loading, not by executing the app.
 ps_resources="$a=[Reflection.Assembly]::ReflectionOnlyLoadFrom($env:CVS_PACKAGE_EXE); foreach($n in @('ChatVoice.Assets.QwenWorker.exe','ChatVoice.Assets.QwenNativeLock.json')){$s=$a.GetManifestResourceStream($n); if(!$s){throw 'Missing resource'};try{$h=[Security.Cryptography.SHA256]::Create();try{[BitConverter]::ToString($h.ComputeHash($s)).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}finally{$s.Dispose()}}"
 resource_hashes=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",ps_resources],env=env,text=True).strip().splitlines()

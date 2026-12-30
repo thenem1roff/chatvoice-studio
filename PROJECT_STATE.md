@@ -17,3 +17,7 @@ RC10: каталог voice-catalog.json, initially empty, pinned HTTPS main + pe
 
 ## RC11 Qwen3 GPU
 Optional native Qwen3 0.6B GPU (Q4_K_M default / Q8_0 optional), isolated zero-network-capabilities worker. Exact native 86/89/120a build and separate packaging of matching Microsoft-signed app-local CRT are GitHub-attested. Never distribute development baseline; production lock pins one optional runtime asset in the immutable RC11 release. No external requests during synthesis. No private profile will be published. Physical RTX3070/4060 Ti, gaming/OBS load and synthetic-to-personal similarity are unverified. Local pack and voice data stay separate from portable update payload. See docs/QWEN-DEVELOPMENT.md.
+
+RC12 UI candidate: единый выбор модели и голоса; настройки остаются в текущей конфигурации, без миграции. Загрузка GPU, авторизация и платные запросы не запускаются выбором модели. Движки и закреплённый комплект RC11 не изменены.
+
+RC12 migration: закреплены точные байты встроенного Qwen worker из опубликованного RC11; build/package проверяют SHA двух LF исходников и worker; compile-check сохранён. Совместимость проверяется на независимой копии старого pack, без обновления runtime/model. LooksInstalled проверяет только SHA малых embedded файлов и размеры остальных; VerifyAndPin неизменён, сверяет все SHA.

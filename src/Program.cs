@@ -14,9 +14,9 @@ using System.Runtime.InteropServices;
 [assembly:AssemblyConfiguration("Release")]
 #endif
 #if QA_NEXT
-[assembly:AssemblyVersion("1.0.0.12")]
+[assembly:AssemblyVersion("1.0.0.13")]
 #else
-[assembly:AssemblyVersion("1.0.0.11")]
+[assembly:AssemblyVersion("1.0.0.12")]
 #endif
 namespace ChatVoice {
 class Program{
